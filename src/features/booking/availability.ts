@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/booking/client";
 import { barberBusyPeriods } from "../calendar/sync";
 import { BookingError } from "./http";
-import { findSlots, getBookingDay } from "./slots";
+import { findSlots, getBookingDay, hasWorkingTime } from "./slots";
 
 export const bookingId = z.preprocess(
   (value) =>
@@ -29,6 +29,53 @@ export function localBookingDate(now: Date, timeZone: string) {
 export function bookingDateRange(now: Date, timeZone: string) {
   const minDate = localBookingDate(now, timeZone);
   return { minDate, maxDate: minDate.add({ months: 1 }) };
+}
+
+export async function getWorkingDates(
+  db: Pick<Prisma.TransactionClient, "barber">,
+  barberIds: number[],
+  timeZone: string,
+  { minDate, maxDate }: ReturnType<typeof bookingDateRange>,
+) {
+  const days = Array.from(
+    { length: minDate.until(maxDate).days + 1 },
+    (_, i) => {
+      const date = minDate.add({ days: i });
+      return { date: date.toString(), day: getBookingDay(date, timeZone) };
+    },
+  );
+  const schedules = await db.barber.findMany({
+    where: { id: { in: barberIds } },
+    select: {
+      id: true,
+      workingHours: {
+        select: { isoWeekday: true, startMinute: true, endMinute: true },
+      },
+      exceptions: {
+        where: {
+          startsAt: { lt: days[days.length - 1].day.endsAt },
+          endsAt: { gt: days[0].day.startsAt },
+        },
+        select: { startsAt: true, endsAt: true, kind: true },
+      },
+    },
+  });
+  return new Map(
+    schedules.map(({ id, workingHours, exceptions }) => [
+      id,
+      days.flatMap(({ date, day }) =>
+        hasWorkingTime(
+          day,
+          workingHours.filter(
+            ({ isoWeekday }) => isoWeekday === day.isoWeekday,
+          ),
+          exceptions,
+        )
+          ? [date]
+          : [],
+      ),
+    ]),
+  );
 }
 
 export async function getAvailability(

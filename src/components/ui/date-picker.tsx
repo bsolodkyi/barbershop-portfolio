@@ -66,6 +66,8 @@ export function DatePicker({
   minDate = "0001-01-01",
   maxDate = "9999-12-31",
   defaultValue = "",
+  value: controlledValue,
+  enabledDates,
   onValueChange,
   onDateSelect,
   overlay = false,
@@ -79,6 +81,8 @@ export function DatePicker({
   minDate?: string;
   maxDate?: string;
   defaultValue?: string;
+  value?: string;
+  enabledDates?: readonly string[];
   onValueChange?: (value: string) => void;
   onDateSelect?: (value: string) => void;
   overlay?: boolean | "end";
@@ -87,19 +91,26 @@ export function DatePicker({
   testId?: string;
 }) {
   const id = useId();
-  const [value, setValue] = useState(defaultValue);
-  const [cursor, setCursor] = useState(defaultValue || today);
+  const [uncontrolledValue, setValue] = useState(defaultValue);
+  const value = controlledValue ?? uncontrolledValue;
+  const [cursor, setCursor] = useState(value || today);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const activeDay = useRef<HTMLButtonElement>(null);
   const focusDay = useRef(false);
 
+  const month = monthStart(cursor);
+  const focusDate =
+    enabledDates && !enabledDates.includes(cursor)
+      ? enabledDates.find((date) => monthStart(date) === month)
+      : cursor;
+
   useEffect(() => {
     if ((!open && !inline) || !focusDay.current) return;
     activeDay.current?.focus();
     focusDay.current = false;
-  }, [open, inline, cursor]);
+  }, [open, inline, cursor, focusDate]);
 
   useEffect(() => {
     if (!open) return;
@@ -110,7 +121,6 @@ export function DatePicker({
     return () => document.removeEventListener("click", dismiss);
   }, [open]);
 
-  const month = monthStart(cursor);
   const previousMonth = addMonths(month, -1);
   const nextMonth = addMonths(month, 1);
   const hasPrevious = month > monthStart(minDate);
@@ -123,7 +133,10 @@ export function DatePicker({
 
   function setDay(iso: string, focus: boolean) {
     const next = iso < minDate ? minDate : iso > maxDate ? maxDate : iso;
-    if (next === cursor) return;
+    if (next === cursor) {
+      if (focus) activeDay.current?.focus();
+      return;
+    }
     focusDay.current = focus;
     setCursor(next);
   }
@@ -134,36 +147,58 @@ export function DatePicker({
   }
 
   function navigate(event: KeyboardEvent<HTMLTableElement>) {
+    const current = focusDate ?? cursor;
     let next;
+    let step = 1;
+    let min = minDate;
+    let max = maxDate;
     switch (event.key) {
       case "ArrowLeft":
-        next = addDays(cursor, -1);
+        next = addDays(current, -1);
+        step = -1;
         break;
       case "ArrowRight":
-        next = addDays(cursor, 1);
+        next = addDays(current, 1);
         break;
       case "ArrowUp":
-        next = addDays(cursor, -7);
+        next = addDays(current, -7);
+        step = -1;
         break;
       case "ArrowDown":
-        next = addDays(cursor, 7);
+        next = addDays(current, 7);
         break;
       case "Home":
-        next = addDays(cursor, -weekday(cursor));
+        next = addDays(current, -weekday(current));
+        max = current;
         break;
       case "End":
-        next = addDays(cursor, 6 - weekday(cursor));
+        next = addDays(current, 6 - weekday(current));
+        step = -1;
+        min = current;
         break;
       case "PageUp":
         next = previousMonth;
+        max = addDays(month, -1);
         break;
       case "PageDown":
         next = nextMonth;
+        max = addDays(addMonths(nextMonth, 1), -1);
         break;
       default:
         return;
     }
     event.preventDefault();
+    if (enabledDates) {
+      const dates = enabledDates.filter(
+        (date) =>
+          date >= min &&
+          date <= max &&
+          (step === 1 ? date >= next : date <= next),
+      );
+      const target = step === 1 ? dates[0] : dates.at(-1);
+      if (target) setDay(target, true);
+      return;
+    }
     setDay(next, true);
   }
 
@@ -199,9 +234,7 @@ export function DatePicker({
         aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => {
           if (inline) {
-            const selected = value || today;
-            if (cursor === selected) activeDay.current?.focus();
-            else setDay(selected, true);
+            setDay(value || focusDate || today, true);
           } else if (open) {
             close();
           } else {
@@ -224,8 +257,8 @@ export function DatePicker({
                 {shortDateLabel.format(utcDate(value))}
               </span>
             </>
-          ) : value || inline ? (
-            dateLabel.format(utcDate(value || today))
+          ) : value ? (
+            dateLabel.format(utcDate(value))
           ) : (
             "Обрати дату"
           )}
@@ -294,22 +327,28 @@ export function DatePicker({
                     if (number < 1 || number > daysInMonth)
                       return <td key={day} />;
                     const iso = addDays(month, number - 1);
+                    const dayOff =
+                      iso >= minDate &&
+                      iso <= maxDate &&
+                      enabledDates !== undefined &&
+                      !enabledDates.includes(iso);
+                    const label = dateLabel.format(utcDate(iso));
                     return (
                       <td key={day}>
                         <button
                           className={styles.day}
                           type="button"
                           data-testid={testId && `${testId}-day-${iso}`}
-                          aria-label={dateLabel.format(utcDate(iso))}
+                          aria-label={dayOff ? `${label}, вихідний` : label}
                           aria-pressed={iso === value}
                           aria-current={iso === today ? "date" : undefined}
-                          disabled={iso < minDate || iso > maxDate}
-                          tabIndex={iso === cursor ? 0 : -1}
-                          ref={iso === cursor ? activeDay : undefined}
+                          disabled={iso < minDate || iso > maxDate || dayOff}
+                          tabIndex={iso === focusDate ? 0 : -1}
+                          ref={iso === focusDate ? activeDay : undefined}
                           onFocus={() => setCursor(iso)}
                           onClick={() => {
                             if (iso !== value) {
-                              setValue(iso);
+                              if (controlledValue === undefined) setValue(iso);
                               onValueChange?.(iso);
                             }
                             onDateSelect?.(iso);

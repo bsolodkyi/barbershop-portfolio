@@ -105,6 +105,23 @@ function scheduleIntervals(
   return { availability: mergeAvailability(opens), blocked };
 }
 
+export function hasWorkingTime(
+  day: BookingDay,
+  workingPeriods: WorkingPeriod[],
+  exceptions: Exception[],
+) {
+  const { availability, blocked } = scheduleIntervals(
+    day,
+    workingPeriods,
+    exceptions,
+  );
+  const closures = mergeAvailability(blocked);
+  return availability.some(
+    ({ start, end }) =>
+      !closures.some((closure) => closure.start <= start && end <= closure.end),
+  );
+}
+
 function fitsSchedule(
   start: number,
   end: number,

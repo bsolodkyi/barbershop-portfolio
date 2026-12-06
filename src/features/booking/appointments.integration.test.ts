@@ -5,7 +5,12 @@ import { deliverCalendarChanges, queueCalendarChange } from "../calendar/sync";
 import { getBrevoConfig } from "../booking-email/brevo";
 import { deliverBookingEmails } from "../booking-email/queue";
 import { bookingInput, createBooking, rescheduleBooking } from "./appointments";
-import { getAvailability, localBookingDate } from "./availability";
+import {
+  bookingDateRange,
+  getAvailability,
+  getWorkingDates,
+  localBookingDate,
+} from "./availability";
 import { bookingDatabase } from "./database";
 
 describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
@@ -78,6 +83,57 @@ describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
         db().service.deleteMany({ where: { id: serviceId } }),
       ]);
       await db().$disconnect();
+    });
+
+    it("lists working dates per barber after applying openings and closures", async () => {
+      const { barberId, secondBarberId } = fixture;
+      const timeZone = "Europe/Kyiv";
+      const range = bookingDateRange(clock(), timeZone);
+      const dates = () =>
+        getWorkingDates(db(), [barberId, secondBarberId], timeZone, range);
+      const sunday = "2026-12-06";
+      const monday = "2026-12-07";
+      const initial = await dates();
+      expect(initial.get(barberId)).not.toContain(sunday);
+      expect(initial.get(barberId)).toContain(monday);
+
+      const exceptions = await db().scheduleException.createManyAndReturn({
+        data: [
+          {
+            barberId,
+            kind: "OPEN",
+            startsAt: new Date("2026-12-05T22:00:00Z"),
+            endsAt: new Date("2026-12-06T10:00:00Z"),
+          },
+          {
+            barberId,
+            kind: "BLOCK",
+            startsAt: new Date("2026-12-07T08:00:00Z"),
+            endsAt: new Date("2026-12-07T09:00:00Z"),
+          },
+          {
+            barberId,
+            kind: "BLOCK",
+            startsAt: new Date("2026-12-07T09:00:00Z"),
+            endsAt: new Date("2026-12-07T10:15:00Z"),
+          },
+        ],
+        select: { id: true },
+      });
+
+      try {
+        const updated = await dates();
+        expect(updated.get(barberId)).toContain(sunday);
+        expect(updated.get(barberId)).not.toContain("2026-12-05");
+        expect(updated.get(barberId)).not.toContain(monday);
+        expect(updated.get(secondBarberId)).toEqual(
+          initial.get(secondBarberId),
+        );
+      } finally {
+        await db().scheduleException.deleteMany({
+          where: { id: { in: exceptions.map(({ id }) => id) } },
+        });
+      }
     });
 
     it("accepts only one concurrent request for the same barber and time", async () => {

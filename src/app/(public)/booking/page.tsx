@@ -1,4 +1,8 @@
-import { bookingDateRange } from "../../../features/booking/availability";
+import {
+  bookingDateRange,
+  getWorkingDates,
+} from "../../../features/booking/availability";
+import { bookingDatabase } from "../../../features/booking/database";
 import {
   getPublicBarbers,
   getPublicServices,
@@ -51,15 +55,28 @@ async function loadCatalog(selection: {
   const localBarbers = bookableBarbers
     .filter((candidate) => candidate.locationId === locationId)
     .map(({ id, name, services }) => ({ id, name, services }));
-  const { minDate, maxDate } = bookingDateRange(new Date(), location.timeZone);
+  const range = bookingDateRange(new Date(), location.timeZone);
+  const workingDates = await getWorkingDates(
+    bookingDatabase(),
+    localBarbers.map(({ id }) => id),
+    location.timeZone,
+    range,
+  );
   return {
-    location: { ...location, id: locationId, barbers: localBarbers },
+    location: {
+      ...location,
+      id: locationId,
+      barbers: localBarbers.map((barber) => ({
+        ...barber,
+        workingDates: workingDates.get(barber.id) ?? [],
+      })),
+    },
     serviceId:
       barber.services.find(({ id }) => String(id) === selection.serviceId)
         ?.id ?? barber.services[0].id,
     barberId: barber.id,
-    minDate: minDate.toString(),
-    maxDate: maxDate.toString(),
+    minDate: range.minDate.toString(),
+    maxDate: range.maxDate.toString(),
   };
 }
 

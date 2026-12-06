@@ -32,7 +32,10 @@ type NamedOption = { id: number; name: string };
 type Props = {
   location: NamedOption & {
     timeZone: string;
-    barbers: (NamedOption & { services: NamedOption[] })[];
+    barbers: (NamedOption & {
+      services: NamedOption[];
+      workingDates: string[];
+    })[];
   };
   serviceId: number;
   barberId: number;
@@ -132,7 +135,9 @@ export function BookingForm({
       location.barbers.find(({ id }) => id === barberId) ?? location.barbers[0],
   );
   const [selectedService, setSelectedService] = useState(serviceId);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState(
+    () => selectedBarber.workingDates[0] ?? "",
+  );
   const services = selectedBarber.services;
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -178,8 +183,16 @@ export function BookingForm({
 
   useEffect(() => () => activeSearch.current?.abort(), []);
 
-  async function search(date: string, barber: number, service: number) {
+  function resetSearch() {
     activeSearch.current?.abort();
+    activeSearch.current = null;
+    setStartsAt("");
+    setErrors({});
+    setNotice(null);
+  }
+
+  async function search(date: string, barber: number, service: number) {
+    resetSearch();
     setSelectedDate(date);
     const request = new AbortController();
     activeSearch.current = request;
@@ -190,16 +203,13 @@ export function BookingForm({
       barberId: String(barber),
     };
 
-    setAvailability(null);
-    setStartsAt("");
-    setErrors({});
-    setNotice(null);
     setPending("search");
     try {
       const result = await loadSlots(query, request.signal);
       if (!request.signal.aborted) setAvailability(result);
     } catch (error) {
       if (request.signal.aborted) return;
+      setAvailability(null);
       setNotice({
         text:
           error instanceof Error && !(error instanceof TypeError)
@@ -264,7 +274,7 @@ export function BookingForm({
 
   async function book(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!availability) return;
+    if (pending || !availability?.times.length) return;
     const form = event.currentTarget;
     const parsed = publicBookingContact.safeParse(contact);
     const messages = parsed.success
@@ -391,6 +401,7 @@ export function BookingForm({
     );
   }
 
+  const searching = pending === "search";
   const times = availability?.times ?? [];
   const labels = times.map(({ startsAt }) => time.format(new Date(startsAt)));
 
@@ -399,12 +410,8 @@ export function BookingForm({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!pending)
-            void search(
-              selectedDate ?? minDate,
-              selectedBarber.id,
-              selectedService,
-            );
+          if (!pending && selectedDate)
+            void search(selectedDate, selectedBarber.id, selectedService);
         }}
         className={styles.panel}
       >
@@ -436,7 +443,14 @@ export function BookingForm({
                   : barber.services[0].id;
                 setSelectedBarber(barber);
                 setSelectedService(service);
-                if (selectedDate) void search(selectedDate, barber.id, service);
+                if (barber.workingDates.includes(selectedDate)) {
+                  void search(selectedDate, barber.id, service);
+                } else {
+                  resetSearch();
+                  setAvailability(null);
+                  setPending(null);
+                  setSelectedDate("");
+                }
               }}
             />
             <CabinetSelect
@@ -463,23 +477,30 @@ export function BookingForm({
             testId="booking-date"
             inline
             today={minDate}
-            defaultValue={minDate}
+            value={selectedDate}
+            enabledDates={selectedBarber.workingDates}
             minDate={minDate}
             maxDate={maxDate}
             onDateSelect={(date) =>
               void search(date, selectedBarber.id, selectedService)
             }
           />
-          <div className="flex flex-wrap items-center gap-x-4">
+          <div>
             <button
-              className="site-text-link min-h-11 text-start text-sm"
+              className="site-text-link block min-h-11 text-start text-sm disabled:opacity-60"
               type="submit"
+              disabled={!selectedDate}
             >
               Знайти вільний час
             </button>
-            <p role="status">
-              {pending === "search" && "Шукаємо вільний час…"}
-            </p>
+            <span className="sr-only" role="status">
+              {searching && "Шукаємо вільний час…"}
+            </span>
+            {!selectedBarber.workingDates.length && (
+              <p role="status">
+                У цього майстра немає робочих днів на доступний період.
+              </p>
+            )}
           </div>
         </fieldset>
       </form>
@@ -493,12 +514,17 @@ export function BookingForm({
       {availability &&
         (times.length === 0 ? (
           !notice?.conflict && (
-            <p role="status">
+            <p role="status" className={searching ? "invisible" : undefined}>
               На цю дату вільних годин немає. Обери іншу дату.
             </p>
           )
         ) : (
-          <form onSubmit={book} noValidate className={styles.panel}>
+          <form
+            onSubmit={book}
+            noValidate
+            className={styles.panel}
+            aria-busy={searching}
+          >
             <fieldset
               disabled={pending !== null}
               className="grid min-w-0 gap-5"
