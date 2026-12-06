@@ -1,8 +1,9 @@
 import {
-  bookingInput,
   createBooking,
+  publicBookingInput,
 } from "../../../../features/booking/appointments";
 import { bookingDatabase } from "../../../../features/booking/database";
+import { scheduleBookingEmails } from "../../../../features/booking-email/delivery";
 import { scheduleCalendarDelivery } from "../../../../features/calendar/delivery";
 import {
   BookingError,
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     const retryAfter = await limitRequest("booking-create", request.headers);
     if (retryAfter !== null) return bookingRateLimited(retryAfter);
 
-    const input = bookingInput.safeParse(
+    const input = publicBookingInput.safeParse(
       await request.json().catch(() => null),
     );
     if (!input.success) {
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
       );
     }
     const appointment = await createBooking(bookingDatabase(), input.data);
+    scheduleBookingEmails(appointment.id);
     scheduleCalendarDelivery(appointment.id);
     return bookingJson(appointment, 201);
   } catch (error) {

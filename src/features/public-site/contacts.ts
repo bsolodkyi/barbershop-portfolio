@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { Prisma } from "../../generated/booking/client";
 import { bookingDatabase } from "../booking/database";
 import { business } from "./business";
 
@@ -14,12 +15,18 @@ const defaultContacts = {
   instagramUrl: business.instagram.url,
 };
 
-export const getPublicContacts = cache(async () => {
-  if (!process.env.DATABASE_URL) return defaultContacts;
-
+export async function readPublicContacts(
+  db: Pick<Prisma.TransactionClient, "publicContacts">,
+) {
   return (
-    (await bookingDatabase().publicContacts.findUnique({
+    (await db.publicContacts.findUnique({
       where: { id: publicContactsId },
     })) ?? defaultContacts
   );
-});
+}
+
+export const getPublicContacts = cache(async () =>
+  process.env.DATABASE_URL
+    ? readPublicContacts(bookingDatabase())
+    : defaultContacts,
+);

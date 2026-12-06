@@ -72,7 +72,7 @@ Staff can open the [calendar](http://localhost:3000/admin), [create an appointme
 
 To create an individual staff login, open **Майстри**, save the barber's email, and open **Доступ до адмінки** on their card. Set an initial password of at least 8 characters and share it privately. New accounts receive the ADMIN role. Existing linked accounts keep their role. Staff can change their own password under **Мій пароль**.
 
-The access page uses the saved profile email when setting or resetting credentials. It displays the current login email until the credentials are updated. It also lets an administrator revoke access and end active sessions while keeping the barber's availability and booking history.
+The access page uses the saved profile email when creating a staff account or changing its sign-in address. If an existing account's profile email is cleared, it keeps its current sign-in address and an administrator can still reset its password. Revoking access ends active sessions and keeps the barber's availability and booking history.
 
 To test the barber role after seeding the demo catalog, run `npm run db:seed:barber`. The credentials for `demo-barber@example.test` are stored in `.env.demo-barber`. A barber can open and cancel their own confirmed bookings. Before an appointment starts, they can also move it to an available time in their schedule.
 
@@ -112,6 +112,29 @@ For barbers with linked calendars, the site checks Google Calendar events when s
 4. Apply the migrations and restart the site. Create a test booking on the site, then create a separate busy event in Google Calendar and check its time in the booking form.
 
 The site sends changes to Google after a booking is confirmed, rescheduled, or canceled. If delivery fails, the change stays in a queue. To retry automatically, configure a scheduler to send an HTTPS `POST /api/internal/calendar-sync` request every minute with the `Authorization: Bearer …` header set to `GOOGLE_CALENDAR_SYNC_SECRET`. Existing bookings start syncing the next time they are rescheduled. If Google is temporarily unavailable, a new booking with a linked barber requires another availability check.
+
+Removing `GOOGLE_CALENDAR_SERVICE_ACCOUNT` disables Calendar lookups and delivery even if old calendar IDs remain configured. Bookings then use schedules and appointments in PostgreSQL. For a clean release, use only the new environment's authorized calendars and database.
+
+## Booking emails
+
+When email is configured, a new online booking queues one confirmation for the optional customer email and one notice for the assigned barber's profile email. A booking made in the staff interface queues the barber notice. Check the barber's profile under **Майстри**. The email link opens the staff appointment page, which still checks the staff member's session and role.
+
+1. Verify your sending domain and sender in Brevo. Set `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` as server configuration, and set `PUBLIC_SITE_URL` to the HTTPS origin that staff should open from the email. Set the API key as a Cloudflare Worker secret for cloud deployments or use an ignored local environment file for development.
+2. Apply the booking database migrations before enabling email. Restart the app after setting its environment.
+3. For automatic retries, set a random `BOOKING_EMAIL_SYNC_SECRET` and configure a scheduler to send an HTTPS `POST /api/internal/booking-email-sync` every minute with `Authorization: Bearer …` set to that secret. Temporary failures retry for up to ten minutes from creation. Email failures leave the appointment confirmed.
+4. In an isolated test environment, use addresses you control for both recipients and confirm the two messages arrive. The barber can enable inbox notifications in their mail app to receive a phone push.
+
+Clearing a barber's email under **Майстри** stops booking emails to that profile. The profile stays bookable, and online customers can still get confirmation at their own email addresses. Removing either `BREVO_API_KEY` or `BREVO_SENDER_EMAIL` stops all booking emails and leaves the on-screen confirmation available.
+
+## Release configuration and account handover
+
+Use a separate production database and deployment environment. Apply booking migrations with `npm exec -- prisma migrate deploy --config prisma.booking.config.ts`. Set `DATABASE_URL`, `BOOKING_AUTH_URL` and a new `BOOKING_AUTH_SECRET` in that environment. The auth URL is the HTTPS origin staff actually use. Use `PUBLIC_SITE_URL` for the canonical HTTPS origin and links in booking emails. Load the approved location and catalog into the production database as part of release preparation.
+
+On an environment with no active administrator, supply `DATABASE_URL`, `BOOKING_OWNER_NAME`, `BOOKING_OWNER_EMAIL` and `BOOKING_OWNER_PASSWORD` in the operator's shell using a private environment file or a secret manager. Run `npm run db:provision:first-admin`. The command creates an independent administrator in a single transaction. It refuses to run if an active administrator or an account with that email already exists. Verify sign-in on the intended deployment, then clear the temporary variables from the operator's shell.
+
+On an existing environment, use an active administrator to provision business-owned staff access, verify the new account in a separate browser session, then revoke the outgoing account. Profile addresses for notifications are edited under **Майстри**. Replace or clear test addresses there and use the new Brevo key and verified sender in the target environment's runtime secrets. On Cloudflare, save them as Worker secrets. GitHub's deployment token is configured separately.
+
+For a switch between Brevo accounts on the same database, pause booking emails by removing the key, allow ten minutes for old delivery jobs to expire, then deploy with the new key and sender. New bookings during the pause stay confirmed on screen. Verify one booking with emails disabled and one with the new configuration using controlled addresses. On production, use the barbershop's authenticated sending domain and verify inbox placement.
 
 ## Demo data and request limits
 

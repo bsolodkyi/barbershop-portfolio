@@ -43,7 +43,7 @@ export async function saveBarberAccess(
         select: {
           name: true,
           email: true,
-          staffUser: { select: { id: true } },
+          staffUser: { select: { id: true, email: true } },
         },
       });
       if (!barber) return { error: "Майстра не знайдено." };
@@ -53,7 +53,9 @@ export async function saveBarberAccess(
         };
       }
 
-      const email = staffEmail.safeParse(barber.email);
+      const email = staffEmail.safeParse(
+        barber.email ?? barber.staffUser?.email,
+      );
       if (!email.success) {
         return { error: "Спочатку збережи дійсну пошту в профілі майстра." };
       }

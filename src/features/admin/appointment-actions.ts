@@ -12,6 +12,7 @@ import {
 import { bookingId } from "../booking/availability";
 import { bookingDatabase } from "../booking/database";
 import { BookingError } from "../booking/http";
+import { scheduleBookingEmails } from "../booking-email/delivery";
 import { scheduleCalendarDelivery } from "../calendar/delivery";
 import { queueCalendarChange } from "../calendar/sync";
 import { appointmentScope, requireAdmin, requireStaff } from "./access";
@@ -55,6 +56,7 @@ export async function addAppointment(
     console.error("Staff appointment creation unavailable.");
     return { error: "Не вдалося створити запис. Спробуй ще раз." };
   }
+  scheduleBookingEmails(appointment.id);
   scheduleCalendarDelivery(appointment.id);
   showAppointment(appointment.id);
 }

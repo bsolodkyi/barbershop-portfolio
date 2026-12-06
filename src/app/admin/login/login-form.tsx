@@ -5,10 +5,13 @@ import { signIn } from "../../../features/admin/actions";
 
 import { adminField } from "../../../features/admin/styles";
 
-export function LoginForm() {
+export function LoginForm({ appointment }: { appointment?: number }) {
   const [state, action, pending] = useActionState(signIn, {});
   return (
     <form action={action} className="grid min-w-0 gap-4">
+      {appointment !== undefined && (
+        <input type="hidden" name="appointment" value={appointment} />
+      )}
       <label className="grid gap-1">
         Email
         <input

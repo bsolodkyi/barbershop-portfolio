@@ -63,7 +63,12 @@ export async function saveBarber(
   form: FormData,
 ): Promise<FormResult> {
   await requireAdmin();
-  const email = staffEmail.safeParse(form.get("email"));
+  const email = z
+    .preprocess(
+      (value) => (typeof value === "string" && !value.trim() ? null : value),
+      staffEmail.nullable(),
+    )
+    .safeParse(form.get("email"));
   if (!email.success)
     return { error: "Введи дійсну електронну адресу майстра." };
   const input = z

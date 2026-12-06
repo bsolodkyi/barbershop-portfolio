@@ -34,7 +34,8 @@
     "test:booking:integration": "node scripts/booking-local.mjs test vitest run src/features/booking/appointments.integration.test.ts src/features/security/rate-limit.integration.test.ts",
     "db:migrate:test": "node scripts/booking-local.mjs test prisma migrate deploy --config prisma.booking.config.ts",
     "db:seed:admin": "node scripts/booking-local.mjs dev node scripts/seed-booking-staff.mjs",
-    "db:seed:barber": "node scripts/booking-local.mjs dev node scripts/seed-booking-staff.mjs barber"
+    "db:seed:barber": "node scripts/booking-local.mjs dev node scripts/seed-booking-staff.mjs barber",
+    "db:provision:first-admin": "node --experimental-strip-types scripts/provision-first-admin.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "1.7.27",

@@ -102,11 +102,32 @@ model Appointment {
   client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
   review Review?
+  emails BookingEmail[]
 
   @@index([barberId, startsAt])
   @@index([locationId, startsAt])
   @@index([clientId, startsAt])
   @@map("appointments")
+}
+
+enum BookingEmailRecipient {
+  CUSTOMER
+  BARBER
+}
+
+model BookingEmail {
+  id            String                @id @default(uuid()) @db.Uuid
+  appointmentId Int                   @map("appointment_id")
+  recipient     BookingEmailRecipient
+  barberId      Int                   @map("barber_id")
+  startsAt      DateTime              @map("starts_at") @db.Timestamptz(3)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  nextAttemptAt DateTime              @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  appointment   Appointment           @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, recipient], map: "booking_emails_appointment_recipient_key")
+  @@index([nextAttemptAt], map: "booking_emails_next_attempt_idx")
+  @@map("booking_emails")
 }
 
 model WorkingHours {

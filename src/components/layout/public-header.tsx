@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import { business } from "../../features/public-site/business";
+import { BookingStartLink } from "./booking-start-link";
 
 const navigation = [
   { href: "/services", label: "Послуги" },
@@ -47,9 +48,9 @@ export function PublicHeader() {
             </Link>
           ))}
         </nav>
-        <Link href="/booking" className="site-button site-header__book">
+        <BookingStartLink className="site-button site-header__book">
           Записатися
-        </Link>
+        </BookingStartLink>
       </div>
     </header>
   );

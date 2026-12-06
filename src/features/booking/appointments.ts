@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "../../generated/booking/client";
 import { queueCalendarChange } from "../calendar/sync";
+import { queueBookingEmails } from "../booking-email/queue";
 import { availabilityInput, getAvailability } from "./availability";
-import { bookingContact } from "./contact";
+import { bookingContact, publicBookingContact } from "./contact";
 import { BookingError } from "./http";
 
 export const bookingTime = z.iso.datetime({ offset: true });
@@ -10,6 +11,9 @@ export const bookingInput = availabilityInput.extend({
   ...bookingContact.shape,
   startsAt: bookingTime,
 });
+export const publicBookingInput = bookingInput.extend(
+  publicBookingContact.shape,
+);
 
 type BookingInput = z.infer<typeof bookingInput>;
 
@@ -104,6 +108,12 @@ export async function createBooking(
         endsAt: slot.endsAt,
       },
     );
+    await queueBookingEmails(tx, {
+      id: appointment.id,
+      startsAt: appointment.startsAt,
+      barberId: slot.barber.id,
+      customerEmail: input.email,
+    });
     return { ...appointment, barber: slot.barber };
   });
 }

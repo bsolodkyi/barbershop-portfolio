@@ -2,8 +2,10 @@ import { generateKeyPairSync, randomInt } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { managedEventPrefix } from "../calendar/google";
 import { deliverCalendarChanges, queueCalendarChange } from "../calendar/sync";
+import { getBrevoConfig } from "../booking-email/brevo";
+import { deliverBookingEmails } from "../booking-email/queue";
 import { bookingInput, createBooking, rescheduleBooking } from "./appointments";
-import { getAvailability } from "./availability";
+import { getAvailability, localBookingDate } from "./availability";
 import { bookingDatabase } from "./database";
 
 describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
@@ -16,7 +18,7 @@ describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
       serviceId: number;
     };
     const phonePrefix = `+999${randomInt(1_000_000_000).toString().padStart(9, "0")}`;
-    const phones = [1, 2, 3, 4].map((suffix) => phonePrefix + suffix);
+    const phones = [1, 2, 3, 4, 5, 6].map((suffix) => phonePrefix + suffix);
     const clock = () => new Date("2026-11-23T07:00:00Z");
     const db = () => bookingDatabase();
     beforeAll(async () => {
@@ -541,6 +543,214 @@ describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
           },
         });
         request.mockRestore();
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("creates bookings without personal integration credentials even if a calendar ID remains", async () => {
+      const { locationId, barberId, serviceId } = fixture;
+      const date = "2026-12-21";
+      vi.stubEnv("BREVO_API_KEY", "");
+      vi.stubEnv("BREVO_SENDER_EMAIL", "booking@example.test");
+      vi.stubEnv("PUBLIC_SITE_URL", "https://cabinet.example.test");
+      vi.stubEnv("GOOGLE_CALENDAR_SERVICE_ACCOUNT", "");
+      vi.stubEnv("GOOGLE_CALENDAR_NAMESPACE", "test");
+      vi.stubEnv(
+        "GOOGLE_CALENDAR_IDS",
+        JSON.stringify({ [barberId]: "old-calendar@example.test" }),
+      );
+      const request = vi.fn();
+      vi.stubGlobal("fetch", request);
+
+      try {
+        const input = bookingInput.parse({
+          locationId,
+          barberId,
+          serviceId,
+          date,
+          startsAt: `${date}T08:00:00Z`,
+          name: "Demo customer",
+          phone: phones[4],
+          email: "customer@example.test",
+        });
+        const newBooking = await createBooking(db(), input, clock);
+        expect(newBooking.status).toBe("CONFIRMED");
+        await rescheduleBooking(
+          db(),
+          newBooking.id,
+          { date, barberId, startsAt: `${date}T08:15:00Z` },
+          { clock },
+        );
+        expect(
+          await db().appointment.findUnique({ where: { id: newBooking.id } }),
+        ).toMatchObject({ startsAt: new Date(`${date}T08:15:00Z`) });
+        expect(
+          await db().bookingEmail.count({
+            where: { appointmentId: newBooking.id },
+          }),
+        ).toBe(0);
+        expect(
+          await db().calendarChange.count({
+            where: { appointmentId: newBooking.id },
+          }),
+        ).toBe(0);
+        expect(request).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("notifies the assigned barber and retries a failed customer email without duplicates", async () => {
+      const { locationId, barberId, secondBarberId, serviceId } = fixture;
+      const barberEmail = "assigned@example.test";
+      const customerEmail = "customer@example.test";
+      const requestNow = new Date();
+      const today = localBookingDate(requestNow, "Europe/Kyiv");
+      const date = today.add({ days: 8 - today.dayOfWeek }).toString();
+      const input = { locationId, serviceId, date };
+      const messages: {
+        email: string;
+        key: string;
+        text: string;
+        html: string;
+      }[] = [];
+      const fetchBrevo = vi.fn(async (_url: string, request: RequestInit) => {
+        const body = JSON.parse(String(request.body));
+        const email = body.to[0].email;
+        const key = body.headers.idempotencyKey;
+        const seen = messages.some((message) => message.key === key);
+        messages.push({
+          email,
+          key,
+          text: body.textContent,
+          html: body.htmlContent,
+        });
+        if (email === customerEmail) {
+          return seen
+            ? Response.json({ code: "duplicate_parameter" }, { status: 400 })
+            : new Response(null, { status: 503 });
+        }
+        return Response.json({ messageId: "staff" }, { status: 201 });
+      });
+      vi.stubEnv("BREVO_API_KEY", "local-test-only");
+      vi.stubEnv("BREVO_SENDER_EMAIL", "booking@example.test");
+      vi.stubEnv("PUBLIC_SITE_URL", "https://cabinet.example.test");
+      vi.stubGlobal("fetch", fetchBrevo);
+      await db().barber.update({
+        where: { id: barberId },
+        data: { email: barberEmail },
+      });
+      await db().barber.update({
+        where: { id: secondBarberId },
+        data: { email: "other-barber@example.test" },
+      });
+      try {
+        const { slots } = await getAvailability(db(), input, requestNow);
+        const startsAt = slots.find(
+          (slot) => slot.barber.id === barberId,
+        )!.startsAt;
+        const booking = bookingInput.parse({
+          ...input,
+          startsAt: startsAt.toISOString(),
+          name: "Private customer name",
+          phone: phones[4],
+          email: customerEmail,
+        });
+        const saved = await createBooking(db(), booking, () => requestNow);
+        expect(saved.barber.id).toBe(barberId);
+        const config = getBrevoConfig()!;
+        const [first, concurrent] = await Promise.all([
+          deliverBookingEmails(db(), config, saved.id),
+          deliverBookingEmails(db(), config, saved.id),
+        ]);
+        expect(first.accepted + concurrent.accepted).toBe(1);
+        expect(first.deferred + concurrent.deferred).toBe(1);
+        expect(messages.map(({ email }) => email).sort()).toEqual(
+          [barberEmail, customerEmail].sort(),
+        );
+        const barberNotice = messages.find(
+          ({ email }) => email === barberEmail,
+        )!;
+        expect(barberNotice.html).toContain(
+          `href="https://cabinet.example.test/admin/login?appointment=${saved.id}"`,
+        );
+        expect(barberNotice.text).not.toContain(customerEmail);
+        expect(barberNotice.text).not.toContain(booking.phone);
+        expect(barberNotice.text).not.toContain(booking.name);
+        const confirmation = messages.find(
+          ({ email }) => email === customerEmail,
+        )!;
+        expect(confirmation.text).toContain("Майстер: Fixture barber");
+        expect(confirmation.text).toContain("Адреса:");
+        expect(confirmation.text).not.toContain("/admin/");
+        expect(
+          await db().appointment.findUnique({ where: { id: saved.id } }),
+        ).toMatchObject({ status: "CONFIRMED" });
+
+        await db().bookingEmail.updateMany({
+          where: { appointmentId: saved.id },
+          data: { nextAttemptAt: new Date(0) },
+        });
+        expect(
+          await deliverBookingEmails(db(), config, saved.id),
+        ).toMatchObject({ accepted: 1, deferred: 0 });
+        expect(messages.at(-1)?.key).toBe(confirmation.key);
+        expect(
+          await deliverBookingEmails(db(), config, saved.id),
+        ).toMatchObject({ accepted: 0 });
+        expect(fetchBrevo).toHaveBeenCalledTimes(3);
+
+        const manual = await createBooking(
+          db(),
+          {
+            ...booking,
+            barberId: secondBarberId,
+            phone: phones[5],
+            email: undefined,
+          },
+          () => requestNow,
+        );
+        expect(
+          await deliverBookingEmails(db(), config, manual.id),
+        ).toMatchObject({ accepted: 1 });
+        expect(messages.at(-1)?.email).toBe("other-barber@example.test");
+
+        await expect(
+          createBooking(
+            db(),
+            { ...booking, barberId, phone: phones[5] },
+            () => requestNow,
+          ),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(
+          await db().bookingEmail.count({
+            where: { appointmentId: { in: [saved.id, manual.id] } },
+          }),
+        ).toBe(0);
+        await db().barber.update({
+          where: { id: secondBarberId },
+          data: { email: null },
+        });
+        const withoutRecipient = await createBooking(
+          db(),
+          {
+            ...booking,
+            barberId: secondBarberId,
+            startsAt: manual.endsAt.toISOString(),
+            email: undefined,
+          },
+          () => requestNow,
+        );
+        expect(withoutRecipient.status).toBe("CONFIRMED");
+        expect(
+          await db().bookingEmail.count({
+            where: { appointmentId: withoutRecipient.id },
+          }),
+        ).toBe(0);
+        expect(fetchBrevo).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.unstubAllGlobals();
         vi.unstubAllEnvs();
       }
     });

@@ -1,9 +1,10 @@
 import { after } from "next/server";
 import { bookingDatabase } from "../booking/database";
+import { googleCalendarEnabled } from "./google";
 import { deliverCalendarChanges } from "./sync";
 
 export function scheduleCalendarDelivery(appointmentId: number) {
-  if (!process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT) return;
+  if (!googleCalendarEnabled()) return;
   after(async () => {
     try {
       await deliverCalendarChanges(bookingDatabase(), appointmentId);

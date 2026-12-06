@@ -5,10 +5,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ChangeEvent,
   type FormEvent,
 } from "react";
 import { z } from "zod";
-import { publicBookingContact } from "../../../features/booking/contact";
+import {
+  publicBookingContact,
+  publicPhoneDigits,
+  publicPhoneInputDigits,
+  publicPhonePrefix,
+} from "../../../features/booking/contact";
 import {
   getSavedContact,
   getServerContact,
@@ -16,6 +22,7 @@ import {
   subscribeToSavedContact,
 } from "./contact-storage";
 import { CabinetSelect } from "../../../components/ui/cabinet-select";
+import { BookingStartLink } from "../../../components/layout/booking-start-link";
 import { DatePicker } from "../../../components/ui/date-picker";
 import styles from "./booking-controls.module.css";
 import controls from "../../../components/ui/cabinet-form-controls.module.css";
@@ -31,6 +38,8 @@ type Props = {
   barberId: number;
   minDate: string;
   maxDate: string;
+  addressLabel: string;
+  confirmationEmailEnabled: boolean;
 };
 
 type Query = {
@@ -61,9 +70,8 @@ const contactFields = [
     name: "phone",
     label: "Телефон",
     type: "tel",
-    autoComplete: "tel",
-    placeholder: "+380",
-    maxLength: 40,
+    inputMode: "numeric",
+    autoComplete: "tel-national",
     required: true,
   },
   {
@@ -116,6 +124,8 @@ export function BookingForm({
   barberId,
   minDate,
   maxDate,
+  addressLabel,
+  confirmationEmailEnabled,
 }: Props) {
   const [selectedBarber, setSelectedBarber] = useState(
     () =>
@@ -209,7 +219,11 @@ export function BookingForm({
     try {
       const result = publicBookingContact.safeParse(JSON.parse(saved));
       if (result.success) {
-        setContact({ ...result.data, email: result.data.email ?? "" });
+        setContact({
+          ...result.data,
+          phone: result.data.phone.slice(publicPhonePrefix.length),
+          email: result.data.email ?? "",
+        });
         setErrors((current) => ({ startsAt: current.startsAt }));
         setRemember(true);
       }
@@ -220,8 +234,32 @@ export function BookingForm({
 
   function updateContact(name: keyof Contact, value: string) {
     setContact((current) => ({ ...current, [name]: value }));
-    if (errors[name])
-      setErrors((current) => ({ ...current, [name]: undefined }));
+    if (errors[name]) validateContactField(name, value);
+  }
+
+  function updatePhone(event: ChangeEvent<HTMLInputElement>) {
+    const { value } = event.currentTarget;
+    const { nativeEvent } = event;
+    if (
+      value.length > publicPhoneDigits &&
+      nativeEvent instanceof InputEvent &&
+      nativeEvent.inputType === "insertText" &&
+      nativeEvent.data?.length === 1
+    )
+      return;
+
+    const digits = publicPhoneInputDigits(value);
+    if (digits !== undefined) updateContact("phone", digits);
+  }
+
+  function validateContactField(name: keyof Contact, value: string) {
+    const result = publicBookingContact.shape[name].safeParse(value);
+    const message = result.success
+      ? undefined
+      : result.error.issues[0]?.message;
+    setErrors((current) =>
+      current[name] === message ? current : { ...current, [name]: message },
+    );
   }
 
   async function book(event: FormEvent<HTMLFormElement>) {
@@ -326,7 +364,9 @@ export function BookingForm({
         <dl className="grid gap-3">
           <div>
             <dt className="site-muted">Коли</dt>
-            <dd>{fullDate.format(new Date(confirmation.startsAt))}</dd>
+            <dd className="text-lg font-medium">
+              {fullDate.format(new Date(confirmation.startsAt))}
+            </dd>
           </div>
           <div>
             <dt className="site-muted">Послуга</dt>
@@ -339,7 +379,14 @@ export function BookingForm({
             <dt className="site-muted">Майстер</dt>
             <dd>{confirmation.barber.name}</dd>
           </div>
+          <div>
+            <dt className="site-muted">Адреса</dt>
+            <dd>{addressLabel}</dd>
+          </div>
         </dl>
+        <BookingStartLink className="site-button">
+          Створити ще один запис
+        </BookingStartLink>
       </section>
     );
   }
@@ -536,39 +583,68 @@ export function BookingForm({
                   </button>
                 </div>
               )}
-              {contactFields.map(({ name, label, ...attributes }) => (
-                <div key={name} className="grid min-w-0 gap-1">
-                  <label
-                    className={styles.contactLabel}
-                    htmlFor={`booking-${name}`}
-                  >
-                    {label}
-                  </label>
-                  <input
-                    {...attributes}
-                    id={`booking-${name}`}
-                    className={controls.field}
-                    name={name}
-                    value={contact[name]}
-                    aria-invalid={errors[name] ? true : undefined}
-                    aria-describedby={
-                      errors[name] ? `booking-${name}-error` : undefined
-                    }
-                    onChange={(event) =>
-                      updateContact(name, event.target.value)
-                    }
-                  />
-                  {errors[name] && (
-                    <p
-                      className={errorClass}
-                      id={`booking-${name}-error`}
-                      role="alert"
+              {contactFields.map(({ name, label, ...attributes }) => {
+                const isPhone = name === "phone";
+                const hint = name === "email" && confirmationEmailEnabled;
+                const errorId = errors[name]
+                  ? `booking-${name}-error`
+                  : undefined;
+                const description = [
+                  hint ? "booking-email-hint" : undefined,
+                  isPhone ? "booking-phone-prefix" : undefined,
+                  errorId,
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <div key={name} className="grid min-w-0 gap-1">
+                    <label
+                      className={styles.contactLabel}
+                      htmlFor={`booking-${name}`}
                     >
-                      {errors[name]}
-                    </p>
-                  )}
-                </div>
-              ))}
+                      {label}
+                    </label>
+                    <div className={isPhone ? styles.phoneControl : undefined}>
+                      {isPhone && (
+                        <span
+                          id="booking-phone-prefix"
+                          className={styles.phonePrefix}
+                        >
+                          {publicPhonePrefix}
+                        </span>
+                      )}
+                      <input
+                        {...attributes}
+                        id={`booking-${name}`}
+                        className={controls.field}
+                        name={name}
+                        value={contact[name]}
+                        aria-invalid={errors[name] ? true : undefined}
+                        aria-describedby={description || undefined}
+                        onChange={
+                          isPhone
+                            ? updatePhone
+                            : (event) =>
+                                updateContact(name, event.currentTarget.value)
+                        }
+                        onBlur={(event) =>
+                          validateContactField(name, event.currentTarget.value)
+                        }
+                      />
+                    </div>
+                    {hint && (
+                      <p id="booking-email-hint" className="site-muted text-sm">
+                        На цю адресу надішлемо підтвердження запису.
+                      </p>
+                    )}
+                    {errors[name] && (
+                      <p className={errorClass} id={errorId} role="alert">
+                        {errors[name]}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
               <label className={"flex min-h-11 items-center gap-3 text-sm"}>
                 <input
                   type="checkbox"

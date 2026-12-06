@@ -10,11 +10,20 @@ let cachedToken:
 
 export type CalendarPeriod = { startsAt: Date; endsAt: Date };
 
+export function googleCalendarEnabled() {
+  return Boolean(
+    process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT?.trim() &&
+    process.env.GOOGLE_CALENDAR_NAMESPACE?.trim() &&
+    process.env.GOOGLE_CALENDAR_IDS?.trim(),
+  );
+}
+
 export function linkedCalendar(barberId: number) {
-  if (!process.env.GOOGLE_CALENDAR_IDS) return undefined;
+  const idsConfig = process.env.GOOGLE_CALENDAR_IDS;
+  if (!idsConfig || !googleCalendarEnabled()) return undefined;
   const ids = z
     .record(z.string(), z.string().min(1))
-    .parse(JSON.parse(process.env.GOOGLE_CALENDAR_IDS));
+    .parse(JSON.parse(idsConfig));
   if (
     Object.values(ids).includes("primary") ||
     new Set(Object.values(ids)).size !== Object.values(ids).length

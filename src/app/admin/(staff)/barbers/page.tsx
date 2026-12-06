@@ -34,13 +34,12 @@ function BarberFields({
         />
       </label>
       <label className="grid gap-1">
-        Електронна пошта
+        Електронна пошта (необов’язково)
         <input
           className={adminField}
           type="email"
           name="email"
           defaultValue={barber?.email ?? ""}
-          required
           maxLength={254}
         />
       </label>

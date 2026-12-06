@@ -5,6 +5,8 @@ import {
 } from "../../../features/booking/public-catalog";
 import { BookingForm } from "./booking-form";
 import { configuredPublicMetadata } from "../../../features/public-site/page-seo";
+import { getPublicContacts } from "../../../features/public-site/contacts";
+import { getBrevoConfig } from "../../../features/booking-email/brevo";
 import styles from "./booking-controls.module.css";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +67,7 @@ export default async function BookingPage({
   searchParams,
 }: PageProps<"/booking">) {
   const catalog = await loadCatalog(await searchParams);
+  const { addressLabel } = await getPublicContacts();
 
   return (
     <main className={`site-container ${styles.booking} min-w-0 space-y-6`}>
@@ -72,6 +75,8 @@ export default async function BookingPage({
       {catalog ? (
         <BookingForm
           key={`${catalog.serviceId}:${catalog.barberId}`}
+          confirmationEmailEnabled={Boolean(getBrevoConfig())}
+          addressLabel={addressLabel}
           {...catalog}
         />
       ) : (

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../generated/booking/client";
 import {
   googleBusyPeriods,
+  googleCalendarEnabled,
   linkedCalendar,
   managedEventPrefix,
   writeGoogleEvent,
@@ -24,10 +25,15 @@ export async function queueCalendarChange(
   appointment: SyncedAppointment,
   booking: (CalendarPeriod & { barberId: number }) | null,
 ) {
+  if (!googleCalendarEnabled()) return;
   const calendarId = booking ? linkedCalendar(booking.barberId) : undefined;
   const oldCalendar = appointment.googleCalendarId;
   const oldEvent = appointment.googleEventId;
+  if (!oldEvent && !calendarId) return;
   const reuse = calendarId && oldCalendar === calendarId ? oldEvent : null;
+  const [{ now }] = await tx.$queryRaw<{ now: Date }[]>`
+    SELECT CURRENT_TIMESTAMP(3) AS now
+  `;
 
   async function queue(
     target: string,
@@ -37,7 +43,7 @@ export async function queueCalendarChange(
     const change = {
       startsAt: period?.startsAt ?? null,
       endsAt: period?.endsAt ?? null,
-      nextAttemptAt: new Date(),
+      nextAttemptAt: now,
     };
     await tx.calendarChange.upsert({
       where: { eventId },
@@ -53,7 +59,6 @@ export async function queueCalendarChange(
 
   if (oldCalendar && oldEvent && !reuse)
     await queue(oldCalendar, oldEvent, null);
-  if (!oldEvent && !calendarId) return;
   const eventId = calendarId
     ? (reuse ?? managedEventPrefix() + randomUUID().replaceAll("-", ""))
     : null;
@@ -73,8 +78,7 @@ export async function deliverCalendarChanges(
   let delivered = 0;
   let deferred = 0;
   const limit = appointmentId === undefined ? 5 : 2;
-  if (!process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT)
-    return { delivered, deferred };
+  if (!googleCalendarEnabled()) return { delivered, deferred };
   for (let index = 0; index < limit; index += 1) {
     const result = await db.$transaction(
       async (tx) => {
@@ -90,7 +94,7 @@ export async function deliverCalendarChanges(
         SELECT event_id AS "eventId", calendar_id AS "calendarId", appointment_id AS "appointmentId",
                starts_at AS "startsAt", ends_at AS "endsAt"
         FROM calendar_changes
-        WHERE next_attempt_at <= CURRENT_TIMESTAMP
+        WHERE next_attempt_at <= CURRENT_TIMESTAMP(3)
         ${appointmentId === undefined ? Prisma.empty : Prisma.sql`AND appointment_id = ${appointmentId}`}
         ORDER BY next_attempt_at
         LIMIT 1 FOR UPDATE SKIP LOCKED

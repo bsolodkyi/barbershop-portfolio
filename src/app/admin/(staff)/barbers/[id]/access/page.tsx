@@ -40,7 +40,7 @@ export default async function BarberAccessPage({
   });
   if (!barber) notFound();
   const account = barber.staffUser;
-  const profileEmail = staffEmail.safeParse(barber.email).data;
+  const accessEmail = staffEmail.safeParse(barber.email ?? account?.email).data;
   const ownAccount = account?.id === actor.userId;
   const { access } = await searchParams;
   const notice =
@@ -69,7 +69,7 @@ export default async function BarberAccessPage({
           <div>
             <dt className="font-semibold">Пошта для входу</dt>
             <dd>
-              {account?.email ?? profileEmail ?? "Заповни пошту у профілі"}
+              {account?.email ?? accessEmail ?? "Заповни пошту у профілі"}
             </dd>
           </div>
           <div>
@@ -94,16 +94,16 @@ export default async function BarberAccessPage({
           >
             Змінити мій пароль
           </Link>
-        ) : profileEmail ? (
+        ) : accessEmail ? (
           <>
-            {account && account.email !== profileEmail && (
+            {account && account.email !== accessEmail && (
               <p>
                 Після збереження нового пароля поштою для входу стане{" "}
-                {profileEmail}.
+                {accessEmail}.
               </p>
             )}
             <AdminForm
-              action={saveBarberAccess.bind(null, barber.id, profileEmail)}
+              action={saveBarberAccess.bind(null, barber.id, accessEmail)}
               noValidate
               submit={
                 !account

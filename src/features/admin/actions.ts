@@ -9,6 +9,7 @@ import {
   limitSignInAccount,
 } from "../security/rate-limit";
 import { bookingDatabase } from "../booking/database";
+import { bookingId } from "../booking/availability";
 import { staffAccessForUser } from "./access";
 import { adminAuth } from "./auth";
 import { staffEmail, staffPasswordMaxLength } from "./staff-credentials";
@@ -78,7 +79,10 @@ export async function signIn(
     console.error("Staff sign-in account limit reset unavailable.");
   });
   console.info("Staff sign-in accepted.");
-  redirect("/admin");
+  const appointment = bookingId.safeParse(form.get("appointment"));
+  redirect(
+    appointment.success ? `/admin/appointments/${appointment.data}` : "/admin",
+  );
 }
 
 export async function signOut() {
