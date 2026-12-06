@@ -64,7 +64,7 @@ export default async function Home() {
           fill
           sizes="100vw"
           preload
-          unoptimized={process.env.CABINET_CLOUDFLARE_PREVIEW === "1"}
+          unoptimized={process.env.CABINET_CLOUDFLARE_WORKERS === "1"}
         />
         <div className="site-container site-hero__content">
           <div>

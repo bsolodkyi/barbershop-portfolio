@@ -11,7 +11,7 @@ A barbershop website with online booking and a staff dashboard. Customers can ch
 
 Both suites cover booking through the UI and API, role-based access, and mobile layouts. Full end-to-end runs use isolated PostgreSQL databases with synthetic data. Smoke tests against the live demo perform read-only checks of public pages. [Test coverage and local setup](docs/automation.md)
 
-GitHub Actions updates the public source after the main branch passes its checks. The demo has a separate deployment process. [Portfolio source code](https://github.com/Fredd1337/barbershop-portfolio)
+The **Publish portfolio** workflow updates the public source when `main` changes. It exports the selected files and scans them for secrets before publishing. The demo uses the separate manual **CI** run with `target: preview`. [Portfolio source code](https://github.com/Fredd1337/barbershop-portfolio)
 
 ## Run locally
 
@@ -136,6 +136,14 @@ On an existing environment, use an active administrator to provision business-ow
 
 For a switch between Brevo accounts on the same database, pause booking emails by removing the key, allow ten minutes for old delivery jobs to expire, then deploy with the new key and sender. New bookings during the pause stay confirmed on screen. Verify one booking with emails disabled and one with the new configuration using controlled addresses. On production, use the barbershop's authenticated sending domain and verify inbox placement.
 
+### Cloudflare production deployment
+
+Set up the separate `cabinet74-production` Worker, its custom domain, and its runtime secrets before the first release. The Worker's `PUBLIC_SITE_URL` and `BOOKING_AUTH_URL` must use that HTTPS origin. Its `DATABASE_URL` must point to the same production database that GitHub Actions migrates.
+
+In GitHub Actions settings, set repository variables `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_SITE_URL`, and repository secrets `PRODUCTION_CLOUDFLARE_API_TOKEN` and `PRODUCTION_DATABASE_URL`. Use a token for the production Cloudflare account and a database separate from preview.
+
+Select **Actions → CI → Run workflow → main → production**. That one run starts Project checks and TypeScript E2E. After both pass, it builds the production Worker from the tested commit, applies booking migrations, deploys the Worker, and sends read-only requests to the public site, booking page and staff sign-in page. If `main` has advanced when the deployment job checks the revision, the run stops before migrations. Use `target: verify` to run the full checks alone. [Production readiness checklist](DEVELOPMENT_PLAN.md#6-випуск)
+
 ## Demo data and request limits
 
 This release is for demonstrations with synthetic data. Use fictitious names, phone numbers, email addresses, and calendar events. Use separate demo credentials and a private demo database. Keep only demo data required for the scenarios. Review and approve retention for real appointments before collecting customer data.
@@ -154,7 +162,7 @@ Cloudflare Workers preview uses `CF-Connecting-IP`. On a Node.js host, set `BOOK
 | `npm test`             | Runs Vitest checks, including available-slot calculation tests.     |
 | `npm run typecheck`    | Generates Next.js route types and checks TypeScript in strict mode. |
 
-GitHub Actions checks formatting, runs ESLint and type checks, and builds the project for pull requests into `main`. The **Checks** tab also shows the PostgreSQL integration tests and the TypeScript E2E suite on Chromium and mobile WebKit. Run the Python E2E suite on demand from **Booking end-to-end**. [Test repositories and local setup](docs/automation.md)
+GitHub Actions checks formatting, runs ESLint and type checks, and builds the project for pull requests into `main`. The **Checks** tab also shows the PostgreSQL integration tests and the TypeScript E2E suite on Chromium and mobile WebKit. Run the Python E2E suite on demand from **Booking end-to-end**. For a release, **CI** on `main` can verify the revision or deploy it to preview or production after the checks pass. [Release checks and local test setup](docs/automation.md)
 
 To run the integration test for concurrent booking requests, start the separate `db-test` service and run the following commands.
 

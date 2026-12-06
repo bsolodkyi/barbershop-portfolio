@@ -54,13 +54,14 @@ describe("public site search metadata", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("PUBLIC_SITE_URL", base.origin);
     vi.stubEnv("PUBLIC_SITE_INDEXABLE", "true");
+    vi.stubEnv("CABINET_CLOUDFLARE_WORKERS", "1");
     vi.stubEnv("CABINET_CLOUDFLARE_PREVIEW", "1");
     expect(await robots()).toEqual({
       rules: { userAgent: "*", disallow: "/" },
     });
     expect(publicMetadata("/").robots).toEqual({ index: false, follow: false });
 
-    vi.stubEnv("CABINET_CLOUDFLARE_PREVIEW", undefined);
+    vi.stubEnv("CABINET_CLOUDFLARE_PREVIEW", "0");
     expect(await robots()).toEqual({
       rules: { userAgent: "*", allow: "/" },
       sitemap: `${base.origin}/sitemap.xml`,

@@ -12,7 +12,7 @@ const args = [
 let workersSchema;
 
 try {
-  if (process.env.CABINET_CLOUDFLARE_PREVIEW === "1") {
+  if (process.env.CABINET_CLOUDFLARE_WORKERS === "1") {
     const source = readFileSync(schema, "utf8");
     const workersSource = source.replace(
       /(runtime\s*=\s*)"nodejs"/,

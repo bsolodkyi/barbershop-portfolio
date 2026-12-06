@@ -57,7 +57,7 @@ export async function limitRequest(
 ) {
   const { BOOKING_TRUSTED_IP_HEADER, BOOKING_AUTH_SECRET } = process.env;
   const header =
-    process.env.CABINET_CLOUDFLARE_PREVIEW === "1"
+    process.env.CABINET_CLOUDFLARE_WORKERS === "1"
       ? "cf-connecting-ip"
       : BOOKING_TRUSTED_IP_HEADER;
   const ip = header ? headers.get(header)?.trim() : undefined;

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { privatePaths } from "./src/features/public-site/seo";
 
-const workersPreview = process.env.CABINET_CLOUDFLARE_PREVIEW === "1";
+const workersBuild = process.env.CABINET_CLOUDFLARE_WORKERS === "1";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -10,8 +10,12 @@ const nextConfig: NextConfig = {
   },
   // Resolve canonical and robots metadata in the initial HTML head.
   htmlLimitedBots: /.*/,
-  ...(workersPreview && {
-    env: { CABINET_CLOUDFLARE_PREVIEW: "1" },
+  ...(workersBuild && {
+    env: {
+      CABINET_CLOUDFLARE_WORKERS: "1",
+      CABINET_CLOUDFLARE_PREVIEW:
+        process.env.CABINET_CLOUDFLARE_PREVIEW === "1" ? "1" : "0",
+    },
     outputFileTracingExcludes: {
       "/**": [
         "node_modules/@electric-sql/**",

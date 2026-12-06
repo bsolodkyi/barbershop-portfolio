@@ -12,7 +12,7 @@ export function bookingDatabase(): PrismaClient {
 
   globalBooking.bookingDatabase ??= new PrismaClient({
     adapter:
-      process.env.CABINET_CLOUDFLARE_PREVIEW === "1"
+      process.env.CABINET_CLOUDFLARE_WORKERS === "1"
         ? new PrismaNeon({ connectionString: DATABASE_URL, maxUses: 1 })
         : new PrismaPg({ connectionString: DATABASE_URL }),
   });

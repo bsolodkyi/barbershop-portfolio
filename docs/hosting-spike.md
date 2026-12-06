@@ -2,7 +2,7 @@
 
 ## Ручний деплой тестової версії
 
-Після пушу в `main` GitHub Actions запускає перевірки коду. Щоб розгорнути актуальний стан `main`, у приватному репозиторії застосунку відкрий **Actions → CI → Run workflow** і вибери гілку `main`. Після успішних перевірок цей запуск збирає застосунок для Workers, застосовує міграції до окремої тестової бази Neon, оновлює Worker `cabinet74-preview` і перевіряє головну, бронювання та сторінку входу через HTTPS. [Тестовий сайт](https://cabinet74-preview.barbershop-project.workers.dev/)
+Щоб розгорнути актуальний стан `main`, у приватному репозиторії застосунку відкрий **Actions → CI → Run workflow**, вибери гілку `main` і дію `preview`. Розгортання чекає на Project checks, TypeScript E2E та збірку Workers для того самого коміту. Далі workflow застосовує міграції до тестової бази Neon, оновлює Worker `cabinet74-preview` і перевіряє головну, бронювання та сторінку входу через HTTPS. [Тестовий сайт](https://cabinet74-preview.barbershop-project.workers.dev/)
 
 У GitHub Actions використовуються змінна `CLOUDFLARE_ACCOUNT_ID` і секрети `CLOUDFLARE_API_TOKEN` та `PREVIEW_DATABASE_URL`. Токен Cloudflare має право **Workers Editor** для `cabinet74-preview`. Секрети виконання застосунку, зокрема `BOOKING_AUTH_SECRET`, залишаються в налаштуваннях Worker. [Дозволи Cloudflare Workers](https://developers.cloudflare.com/workers/authorization/workers/)
 

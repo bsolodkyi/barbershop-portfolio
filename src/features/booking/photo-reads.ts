@@ -10,7 +10,7 @@ function photoQuery() {
 }
 
 export async function getGalleryPhotoBytes(id: number) {
-  if (process.env.CABINET_CLOUDFLARE_PREVIEW === "1") {
+  if (process.env.CABINET_CLOUDFLARE_WORKERS === "1") {
     const sql = photoQuery();
     const [photo] =
       await sql`SELECT bytes FROM gallery_photos WHERE id = ${id}`;
@@ -25,7 +25,7 @@ export async function getGalleryPhotoBytes(id: number) {
 }
 
 export async function getBarberPhotoBytes(id: number, preview: boolean) {
-  if (process.env.CABINET_CLOUDFLARE_PREVIEW === "1") {
+  if (process.env.CABINET_CLOUDFLARE_WORKERS === "1") {
     const sql = photoQuery();
     const [photo] = await sql`
       SELECT photo.bytes

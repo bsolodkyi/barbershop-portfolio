@@ -5,7 +5,17 @@
 - [TypeScript + Playwright Test](https://github.com/Fredd1337/barbershop-playwright-tests)
 - [Python + pytest, Playwright і HTTPX](https://github.com/Fredd1337/barbershop-pytest-tests)
 
-GitHub Actions застосунку автоматично запускає інтеграційні тести Vitest і TypeScript E2E. Для Python відкрий **Actions → Booking end-to-end → Run workflow** і вибери `suite: Python`. Кожен прогін збирає застосунок один раз і використовує окрему PostgreSQL із міграціями та синтетичними даними.
+GitHub Actions застосунку автоматично запускає інтеграційні тести Vitest і TypeScript E2E на PR до `main`. Merge не запускає повторний прогін. Для Python відкрий **Actions → Booking end-to-end → Run workflow** і вибери `suite: Python`. Кожен E2E-прогін збирає застосунок один раз і використовує окрему PostgreSQL із міграціями та синтетичними даними.
+
+Перед випуском відкрий **Actions → CI → Run workflow**, вибери гілку `main` і потрібну дію.
+
+- `verify` запускає Project checks і TypeScript E2E для вибраного коміту.
+- `preview` розгортає Cloudflare preview зі збірки цього ж коміту після успішного проходження обох перевірок.
+- `production` в одному запуску перевіряє коміт, збирає production Worker, застосовує міграції та розгортає цей коміт. Наступний етап стартує після успішного завершення попереднього.
+
+Обидва деплої доступні тільки з `main`. Перед міграціями workflow перевіряє, що протестований SHA досі є останнім комітом у `main`. Якщо гілка вже оновилася, запусти дію знову. [Налаштування production](../README.md#cloudflare-production-deployment)
+
+Окремий workflow **Publish portfolio** після оновлення `main` експортує публічні файли й перевіряє їх на секрети перед синхронізацією портфоліо. Його можна повторити вручну на `main`.
 
 Обидва E2E-набори повторюють тест до двох разів після падіння. Для сценаріїв бронювання перша спроба використовує понеділок, а повтори — вівторок і середу того самого тестового тижня. Так записи, створені попередньою спробою, залишаються на іншій даті. `Q01-03` щоразу бере перший вільний слот із API.
 

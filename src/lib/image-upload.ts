@@ -52,7 +52,7 @@ export async function decodePhoto(
       file.toString("ascii", 8, 12) === "WEBP";
     if (!jpeg && !png && !webp) return unsupported();
 
-    if (process.env.CABINET_CLOUDFLARE_PREVIEW === "1") {
+    if (process.env.CABINET_CLOUDFLARE_WORKERS === "1") {
       const { getCloudflareContext } = await import("@opennextjs/cloudflare");
       const { IMAGES } = getCloudflareContext().env;
       if (!IMAGES) {
