@@ -1,10 +1,10 @@
-import { cache } from "react";
+import { cachePublicData } from "../public-site/content-cache";
 import { bookingDatabase } from "./database";
 import { formatDuration } from "./duration";
 
 const publicBarber = { active: true, location: { active: true } };
 
-export const getPublicServices = cache(async () => {
+export const getPublicServices = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
 
   const db = bookingDatabase();
@@ -61,7 +61,7 @@ export function serviceDetailsPath(service: {
     : null;
 }
 
-export async function getPublicBarbers() {
+export const getPublicBarbers = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
 
   return bookingDatabase().barber.findMany({
@@ -77,7 +77,7 @@ export async function getPublicBarbers() {
       location: { select: { name: true, timeZone: true } },
     },
   });
-}
+});
 
 export function formatServicePrice(priceMinor: number, currency: string) {
   const formatter = new Intl.NumberFormat("uk-UA", {

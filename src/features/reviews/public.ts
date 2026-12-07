@@ -1,9 +1,9 @@
-import { cache } from "react";
 import { bookingDatabase } from "../booking/database";
+import { cachePublicData } from "../public-site/content-cache";
 
 const visible = { status: "APPROVED" } as const;
 
-export const publicReviews = cache(async (limit?: number) => {
+async function readPublicReviews(limit?: number) {
   if (!process.env.DATABASE_URL) return [];
   return bookingDatabase().review.findMany({
     where: visible,
@@ -17,7 +17,10 @@ export const publicReviews = cache(async (limit?: number) => {
       appointment: { select: { service: { select: { name: true } } } },
     },
   });
-});
+}
+
+export const publicReviews = cachePublicData(readPublicReviews);
+export const getFeaturedReviews = cachePublicData(() => readPublicReviews(10));
 
 export async function hasPublicReviews() {
   if (!process.env.DATABASE_URL) return false;

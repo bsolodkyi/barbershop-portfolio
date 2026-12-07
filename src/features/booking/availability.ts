@@ -3,7 +3,12 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/booking/client";
 import { barberBusyPeriods } from "../calendar/sync";
 import { BookingError } from "./http";
-import { findSlots, getBookingDay, hasWorkingTime } from "./slots";
+import {
+  findSlots,
+  getBookingDay,
+  getBookingDays,
+  hasWorkingTime,
+} from "./slots";
 
 export const bookingId = z.preprocess(
   (value) =>
@@ -37,13 +42,7 @@ export async function getWorkingDates(
   timeZone: string,
   { minDate, maxDate }: ReturnType<typeof bookingDateRange>,
 ) {
-  const days = Array.from(
-    { length: minDate.until(maxDate).days + 1 },
-    (_, i) => {
-      const date = minDate.add({ days: i });
-      return { date: date.toString(), day: getBookingDay(date, timeZone) };
-    },
-  );
+  const days = getBookingDays(minDate, maxDate, timeZone);
   const schedules = await db.barber.findMany({
     where: { id: { in: barberIds } },
     select: {

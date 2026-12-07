@@ -12,6 +12,7 @@ import {
   localBookingDate,
 } from "./availability";
 import { bookingDatabase } from "./database";
+import { getPublicServices } from "./public-catalog";
 
 describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
   "booking against PostgreSQL",
@@ -83,6 +84,29 @@ describe.skipIf(process.env.BOOKING_INTEGRATION !== "1")(
         db().service.deleteMany({ where: { id: serviceId } }),
       ]);
       await db().$disconnect();
+    });
+
+    it("refreshes cached public services after a catalog write commits", async () => {
+      const { serviceId } = fixture;
+      const serviceName = async () =>
+        (await getPublicServices()).find(({ id }) => id === serviceId)?.name;
+      const originalName = await serviceName();
+      expect(originalName).toBe("Fixture service");
+      expect(await serviceName()).toBe(originalName);
+
+      try {
+        await db().service.update({
+          where: { id: serviceId },
+          data: { name: "Renamed fixture service" },
+        });
+        expect(await serviceName()).toBe("Renamed fixture service");
+      } finally {
+        await db().service.update({
+          where: { id: serviceId },
+          data: { name: "Fixture service" },
+        });
+      }
+      expect(await serviceName()).toBe(originalName);
     });
 
     it("lists working dates per barber after applying openings and closures", async () => {

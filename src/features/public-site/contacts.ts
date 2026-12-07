@@ -1,7 +1,7 @@
-import { cache } from "react";
 import type { Prisma } from "../../generated/booking/client";
 import { bookingDatabase } from "../booking/database";
 import { business } from "./business";
+import { cachePublicData } from "./content-cache";
 
 export const publicContactsId = 1;
 
@@ -25,7 +25,7 @@ export async function readPublicContacts(
   );
 }
 
-export const getPublicContacts = cache(async () =>
+export const getPublicContacts = cachePublicData(async () =>
   process.env.DATABASE_URL
     ? readPublicContacts(bookingDatabase())
     : defaultContacts,

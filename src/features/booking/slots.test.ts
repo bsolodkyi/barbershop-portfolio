@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
-import { findSlots, getBookingDay, type Slot } from "./slots";
+import { findSlots, getBookingDay, getBookingDays, type Slot } from "./slots";
 
 const timeZone = "Europe/Kyiv";
 const inputDay = (date: string) =>
@@ -9,6 +9,29 @@ const times = (slots: Slot[]) =>
   slots.map(({ startsAt }) => startsAt.toISOString().slice(11, 16));
 
 describe("booking availability", () => {
+  it.each([
+    ["2026-03-15", "2026-04-15", "Europe/Kyiv"],
+    ["2026-10-15", "2026-11-15", "Europe/Kyiv"],
+    ["2026-12-07", "2027-01-07", "UTC"],
+    ["2011-12-15", "2012-01-15", "Pacific/Apia"],
+  ])(
+    "builds consecutive days from %s through %s in %s",
+    (first, last, zone) => {
+      const start = Temporal.PlainDate.from(first);
+      const end = Temporal.PlainDate.from(last);
+      const days = getBookingDays(start, end, zone);
+
+      expect(days.map(({ date }) => date)).toEqual(
+        Array.from({ length: start.until(end).days + 1 }, (_, i) =>
+          start.add({ days: i }).toString(),
+        ),
+      );
+      for (const { date, day } of days) {
+        expect(day).toEqual(getBookingDay(Temporal.PlainDate.from(date), zone));
+      }
+    },
+  );
+
   it("honors local shifts, past time, breaks and half-open booking bounds", () => {
     const day = inputDay("2026-11-23");
     const slots = findSlots({

@@ -329,6 +329,13 @@ model PublicIndexingSetting {
   @@map("public_indexing_settings")
 }
 
+model PublicContentRevision {
+  id       Int    @id
+  revision BigInt @default(0)
+
+  @@map("public_content_revision")
+}
+
 model RequestRateLimit {
   bucket    String
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)

@@ -16,7 +16,7 @@ import { getGalleryPhotos } from "../../features/public-site/gallery";
 import { localBusinessJsonLd } from "../../features/public-site/local-business";
 import { configuredPublicMetadata } from "../../features/public-site/page-seo";
 import { getPublicIndexingConfig } from "../../features/public-site/indexing";
-import { publicReviews } from "../../features/reviews/public";
+import { getFeaturedReviews } from "../../features/reviews/public";
 
 export function generateMetadata() {
   return configuredPublicMetadata("/");
@@ -35,7 +35,7 @@ export default async function Home() {
     await Promise.all([
       getPublicBarbers(),
       getPublicServices(),
-      publicReviews(10),
+      getFeaturedReviews(),
       getGalleryPhotos(),
       getPublicContacts(),
       getPublicIndexingConfig(),

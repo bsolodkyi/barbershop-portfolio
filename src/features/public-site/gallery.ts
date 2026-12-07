@@ -1,7 +1,7 @@
-import { cache } from "react";
 import { bookingDatabase } from "../booking/database";
+import { cachePublicData } from "./content-cache";
 
-export const getGalleryPhotos = cache(async () => {
+export const getGalleryPhotos = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
   return bookingDatabase().galleryPhoto.findMany({
     orderBy: { id: "asc" },

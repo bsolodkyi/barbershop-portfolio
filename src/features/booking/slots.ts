@@ -22,13 +22,51 @@ export function getBookingDay(
   date: Temporal.PlainDate,
   timeZone: string,
 ): BookingDay {
+  return buildBookingDay(date, timeZone, nextTimeZoneTransition);
+}
+
+function nextTimeZoneTransition(from: Temporal.ZonedDateTime) {
+  return from.getTimeZoneTransition("next");
+}
+
+export function getBookingDays(
+  first: Temporal.PlainDate,
+  last: Temporal.PlainDate,
+  timeZone: string,
+) {
+  // Consecutive days usually share the same next offset transition.
+  let next: Temporal.ZonedDateTime | null | undefined;
+  function transitionAfter(from: Temporal.ZonedDateTime) {
+    if (
+      next === undefined ||
+      (next && next.epochMilliseconds <= from.epochMilliseconds)
+    ) {
+      next = nextTimeZoneTransition(from);
+    }
+    return next;
+  }
+
+  return Array.from({ length: first.until(last).days + 1 }, (_, i) => {
+    const date = first.add({ days: i });
+    return {
+      date: date.toString(),
+      day: buildBookingDay(date, timeZone, transitionAfter),
+    };
+  });
+}
+
+function buildBookingDay(
+  date: Temporal.PlainDate,
+  timeZone: string,
+  transitionAfter: typeof nextTimeZoneTransition,
+): BookingDay {
   const start = date.toZonedDateTime(timeZone);
   const end = date.add({ days: 1 }).toZonedDateTime(timeZone);
   const segments: LocalSegment[] = [];
 
   let cursor = start;
   while (cursor.epochMilliseconds < end.epochMilliseconds) {
-    const transition = cursor.getTimeZoneTransition("next");
+    const transition = transitionAfter(cursor);
     const next =
       transition && transition.epochMilliseconds < end.epochMilliseconds
         ? transition
