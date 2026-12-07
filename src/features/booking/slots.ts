@@ -22,7 +22,13 @@ export function getBookingDay(
   date: Temporal.PlainDate,
   timeZone: string,
 ): BookingDay {
-  return buildBookingDay(date, timeZone, nextTimeZoneTransition);
+  return buildBookingDay(
+    date,
+    date.toZonedDateTime(timeZone),
+    date.add({ days: 1 }).toZonedDateTime(timeZone),
+    date.toZonedDateTime("UTC").epochMilliseconds,
+    nextTimeZoneTransition,
+  );
 }
 
 function nextTimeZoneTransition(from: Temporal.ZonedDateTime) {
@@ -46,22 +52,35 @@ export function getBookingDays(
     return next;
   }
 
-  return Array.from({ length: first.until(last).days + 1 }, (_, i) => {
-    const date = first.add({ days: i });
-    return {
+  const firstMidnight = first.toZonedDateTime("UTC").epochMilliseconds;
+  let date = first;
+  let start = date.toZonedDateTime(timeZone);
+  return Array.from({ length: first.until(last).days + 1 }, (_, index) => {
+    const nextDate = date.add({ days: 1 });
+    const end = nextDate.toZonedDateTime(timeZone);
+    const result = {
       date: date.toString(),
-      day: buildBookingDay(date, timeZone, transitionAfter),
+      day: buildBookingDay(
+        date,
+        start,
+        end,
+        firstMidnight + index * 24 * 60 * minute,
+        transitionAfter,
+      ),
     };
+    date = nextDate;
+    start = end;
+    return result;
   });
 }
 
 function buildBookingDay(
   date: Temporal.PlainDate,
-  timeZone: string,
+  start: Temporal.ZonedDateTime,
+  end: Temporal.ZonedDateTime,
+  localMidnight: number,
   transitionAfter: typeof nextTimeZoneTransition,
 ): BookingDay {
-  const start = date.toZonedDateTime(timeZone);
-  const end = date.add({ days: 1 }).toZonedDateTime(timeZone);
   const segments: LocalSegment[] = [];
 
   let cursor = start;
@@ -83,7 +102,7 @@ function buildBookingDay(
     isoWeekday: date.dayOfWeek,
     startsAt: new Date(start.epochMilliseconds),
     endsAt: new Date(end.epochMilliseconds),
-    localMidnight: date.toZonedDateTime("UTC").epochMilliseconds,
+    localMidnight,
     segments,
   };
 }

@@ -2,8 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cabinet74-production",
   "main": "worker.mjs",
+  "minify": true,
   "compatibility_date": "2026-11-23",
   "compatibility_flags": ["nodejs_compat", "temporal"],
+  "alias": { "@js-temporal/polyfill": "./src/lib/worker-temporal.ts" },
   "workers_dev": false,
   "preview_urls": false,
   "cache": { "enabled": true },
@@ -11,6 +13,7 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
+  "services": [{ "binding": "SLOTS", "service": "cabinet74-production-slots" }],
   "images": {
     "binding": "IMAGES",
   },

@@ -53,6 +53,8 @@ type Query = {
 };
 type OfferedTime = { startsAt: string; minMinutes: number; maxMinutes: number };
 type Availability = { query: Query; times: OfferedTime[] };
+type SlotSearch = { key: string; start: () => void; cancel: () => void };
+const slotSearchDelay = 180;
 type Confirmation = {
   startsAt: string;
   durationMinutes: number;
@@ -156,7 +158,7 @@ export function BookingForm({
   const [startsAt, setStartsAt] = useState("");
   const [pending, setPending] = useState<"search" | "booking" | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const activeSearch = useRef<AbortController | null>(null);
+  const activeSearch = useRef<SlotSearch | null>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
   const time = new Intl.DateTimeFormat("uk-UA", {
@@ -181,47 +183,76 @@ export function BookingForm({
     else if (notice?.conflict) feedback.current?.focus();
   }, [confirmation, notice]);
 
-  useEffect(() => () => activeSearch.current?.abort(), []);
+  useEffect(() => () => activeSearch.current?.cancel(), []);
 
   function resetSearch() {
-    activeSearch.current?.abort();
+    activeSearch.current?.cancel();
     activeSearch.current = null;
     setStartsAt("");
     setErrors({});
     setNotice(null);
   }
 
-  async function search(date: string, barber: number, service: number) {
-    resetSearch();
-    setSelectedDate(date);
-    const request = new AbortController();
-    activeSearch.current = request;
+  function search(
+    date: string,
+    barber: number,
+    service: number,
+    immediate = false,
+  ) {
     const query = {
       locationId: String(location.id),
       serviceId: String(service),
       date,
       barberId: String(barber),
     };
+    const key = new URLSearchParams(query).toString();
+    if (activeSearch.current?.key === key) return;
 
+    resetSearch();
+    setSelectedDate(date);
     setPending("search");
-    try {
-      const result = await loadSlots(query, request.signal);
-      if (!request.signal.aborted) setAvailability(result);
-    } catch (error) {
-      if (request.signal.aborted) return;
-      setAvailability(null);
-      setNotice({
-        text:
-          error instanceof Error && !(error instanceof TypeError)
-            ? error.message
-            : "Не вдалося отримати вільний час. Спробуй ще раз.",
-      });
-    } finally {
-      if (!request.signal.aborted) {
-        activeSearch.current = null;
-        setPending(null);
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let started = false;
+
+    async function run() {
+      try {
+        const result = await loadSlots(query, controller.signal);
+        if (!controller.signal.aborted) setAvailability(result);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setAvailability(null);
+        setNotice({
+          text:
+            error instanceof Error && !(error instanceof TypeError)
+              ? error.message
+              : "Не вдалося отримати вільний час. Спробуй ще раз.",
+        });
+      } finally {
+        if (!controller.signal.aborted) {
+          activeSearch.current = null;
+          setPending(null);
+        }
       }
     }
+
+    function start() {
+      window.clearTimeout(timer);
+      if (started) return;
+      started = true;
+      void run();
+    }
+
+    activeSearch.current = {
+      key,
+      start,
+      cancel() {
+        window.clearTimeout(timer);
+        controller.abort();
+      },
+    };
+    if (immediate) start();
+    else timer = window.setTimeout(start, slotSearchDelay);
   }
 
   function fillSavedContact() {
@@ -411,8 +442,9 @@ export function BookingForm({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!pending && selectedDate)
-            void search(selectedDate, selectedBarber.id, selectedService);
+          if (pending === "booking" || !selectedDate) return;
+          if (activeSearch.current) activeSearch.current.start();
+          else search(selectedDate, selectedBarber.id, selectedService, true);
         }}
         className={styles.panel}
       >
@@ -445,7 +477,7 @@ export function BookingForm({
                 setSelectedBarber(barber);
                 setSelectedService(service);
                 if (barber.workingDates.includes(selectedDate)) {
-                  void search(selectedDate, barber.id, service);
+                  search(selectedDate, barber.id, service);
                 } else {
                   resetSearch();
                   setAvailability(null);
@@ -469,7 +501,7 @@ export function BookingForm({
                 const service = Number(value);
                 setSelectedService(service);
                 if (selectedDate)
-                  void search(selectedDate, selectedBarber.id, service);
+                  search(selectedDate, selectedBarber.id, service);
               }}
             />
           </div>
@@ -483,7 +515,7 @@ export function BookingForm({
             minDate={minDate}
             maxDate={maxDate}
             onDateSelect={(date) =>
-              void search(date, selectedBarber.id, selectedService)
+              search(date, selectedBarber.id, selectedService)
             }
           />
           <div>

@@ -10,17 +10,37 @@ let cachedToken:
 
 export type CalendarPeriod = { startsAt: Date; endsAt: Date };
 
-export function googleCalendarEnabled() {
+export type CalendarConfig = {
+  GOOGLE_CALENDAR_SERVICE_ACCOUNT?: string;
+  GOOGLE_CALENDAR_NAMESPACE?: string;
+  GOOGLE_CALENDAR_IDS?: string;
+};
+
+function calendarEnvironment(): CalendarConfig {
+  return {
+    GOOGLE_CALENDAR_SERVICE_ACCOUNT:
+      process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT,
+    GOOGLE_CALENDAR_NAMESPACE: process.env.GOOGLE_CALENDAR_NAMESPACE,
+    GOOGLE_CALENDAR_IDS: process.env.GOOGLE_CALENDAR_IDS,
+  };
+}
+
+export function googleCalendarEnabled(
+  config: CalendarConfig = calendarEnvironment(),
+) {
   return Boolean(
-    process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT?.trim() &&
-    process.env.GOOGLE_CALENDAR_NAMESPACE?.trim() &&
-    process.env.GOOGLE_CALENDAR_IDS?.trim(),
+    config.GOOGLE_CALENDAR_SERVICE_ACCOUNT?.trim() &&
+    config.GOOGLE_CALENDAR_NAMESPACE?.trim() &&
+    config.GOOGLE_CALENDAR_IDS?.trim(),
   );
 }
 
-export function linkedCalendar(barberId: number) {
-  const idsConfig = process.env.GOOGLE_CALENDAR_IDS;
-  if (!idsConfig || !googleCalendarEnabled()) return undefined;
+export function linkedCalendar(
+  barberId: number,
+  config: CalendarConfig = calendarEnvironment(),
+) {
+  const idsConfig = config.GOOGLE_CALENDAR_IDS;
+  if (!idsConfig || !googleCalendarEnabled(config)) return undefined;
   const ids = z
     .record(z.string(), z.string().min(1))
     .parse(JSON.parse(idsConfig));
@@ -32,8 +52,10 @@ export function linkedCalendar(barberId: number) {
   return ids[String(barberId)];
 }
 
-export function managedEventPrefix() {
-  const namespace = process.env.GOOGLE_CALENDAR_NAMESPACE;
+export function managedEventPrefix(
+  config: CalendarConfig = calendarEnvironment(),
+) {
+  const namespace = config.GOOGLE_CALENDAR_NAMESPACE;
   if (!namespace) throw new Error("GOOGLE_CALENDAR_NAMESPACE is required.");
   return (
     "c74" + createHash("sha256").update(namespace).digest("hex").slice(0, 16)
@@ -49,9 +71,9 @@ const tokenResponse = z.object({
   expires_in: z.number(),
 });
 
-async function accessToken() {
+async function accessToken(config: CalendarConfig = calendarEnvironment()) {
   const account = credentials.parse(
-    JSON.parse(process.env.GOOGLE_CALENDAR_SERVICE_ACCOUNT ?? "{}"),
+    JSON.parse(config.GOOGLE_CALENDAR_SERVICE_ACCOUNT ?? "{}"),
   );
   const now = Math.floor(Date.now() / 1000);
   if (
@@ -174,9 +196,10 @@ function eventTime(
 export async function googleBusyPeriods(
   calendarId: string,
   day: CalendarPeriod,
+  config: CalendarConfig = calendarEnvironment(),
 ) {
-  const prefix = managedEventPrefix();
-  const token = await accessToken();
+  const prefix = managedEventPrefix(config);
+  const token = await accessToken(config);
   const query = new URLSearchParams({
     timeMin: day.startsAt.toISOString(),
     timeMax: day.endsAt.toISOString(),

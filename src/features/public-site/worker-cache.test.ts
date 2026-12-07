@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   applyWorkerCachePolicy,
   publicPagesCacheTag,
+  publicPagePaths,
 } from "./worker-cache.mjs";
+
+import { purgePublicPages } from "./purge-worker-cache";
+
+const getCloudflareContext = vi.hoisted(() => vi.fn());
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext }));
 
 const origin = "https://cabinet74.example";
 
@@ -22,7 +28,7 @@ describe("public page edge cache", () => {
   it("caches public HTML at the edge while preserving browser cache controls", () => {
     const { headers } = policy("/services/12");
     expect(headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "public, s-maxage=60",
+      "public, s-maxage=300",
     );
     expect(headers.get("Cache-Control")).toBe("private, no-store");
     expect(headers.get("Cache-Tag")).toBe(publicPagesCacheTag);
@@ -84,4 +90,35 @@ describe("public page edge cache", () => {
       clock.mockRestore();
     }
   });
+});
+
+it("prewarms anonymous public pages after purging their previous HTML", async () => {
+  vi.stubEnv("CABINET_CLOUDFLARE_WORKERS", "1");
+  vi.stubEnv("BOOKING_AUTH_URL", origin);
+  const pending: Promise<unknown>[] = [];
+  const purge = vi.fn(async () => {});
+  const fetchPage = vi.fn(async (request: Request) => {
+    expect(purge).toHaveBeenCalledWith({ tags: [publicPagesCacheTag] });
+    expect(request.headers.get("Accept")).toBe("text/html");
+    expect(request.headers.has("Cookie")).toBe(false);
+    return new Response("public page");
+  });
+  getCloudflareContext.mockReturnValue({
+    ctx: {
+      cache: { purge },
+      exports: { default: { fetch: fetchPage } },
+      waitUntil: (work: Promise<unknown>) => pending.push(work),
+    },
+  });
+
+  try {
+    await purgePublicPages();
+    await Promise.all(pending);
+    expect(fetchPage.mock.calls.map(([request]) => request.url)).toEqual(
+      publicPagePaths.map((path) => origin + path),
+    );
+  } finally {
+    vi.unstubAllEnvs();
+    getCloudflareContext.mockReset();
+  }
 });

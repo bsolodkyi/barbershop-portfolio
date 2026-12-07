@@ -1,12 +1,13 @@
 export const publicPagesCacheTag = "cabinet74-public-pages";
 
-const publicPages = new Set([
+export const publicPagePaths = [
   "/",
   "/services",
   "/barbers",
   "/reviews",
   "/booking",
-]);
+];
+const publicPages = new Set(publicPagePaths);
 const bypassHeaders = [
   "Cookie",
   "Authorization",
@@ -31,7 +32,7 @@ export function applyWorkerCachePolicy(request, response, receivedAt) {
       ? Math.floor(
           ((Math.floor(receivedAt / 60_000) + 1) * 60_000 - Date.now()) / 1_000,
         )
-      : 60;
+      : 300;
 
   if (
     request.method === "GET" &&

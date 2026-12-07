@@ -1,11 +1,19 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import type { Prisma } from "../../generated/booking/client";
-import { barberBusyPeriods } from "../calendar/sync";
+import {
+  googleBusyPeriods,
+  linkedCalendar,
+  type CalendarConfig,
+} from "../calendar/google";
+import type { BookingQuery } from "./neon-query";
 import { BookingError } from "./http";
 import { bookingId } from "./id";
 import {
   findSlots,
+  type Slot,
+  type Exception,
+  type WorkingPeriod,
   getBookingDay,
   getBookingDays,
   hasWorkingTime,
@@ -74,33 +82,54 @@ export async function getWorkingDates(
   );
 }
 
+type AvailabilityCatalog = {
+  timeZone: string;
+  durationMinutes: number;
+  priceMinor: number;
+  currency: string;
+};
+type SchedulePeriod = { startsAt: string; endsAt: string };
+type AvailabilityBarber = {
+  id: number;
+  name: string;
+  disabled: boolean;
+  durationMinutes: number | null;
+  workingHours: WorkingPeriod[];
+  exceptions: (SchedulePeriod & { kind: Exception["kind"] })[];
+  appointments: SchedulePeriod[];
+};
+
+function toSlot(period: SchedulePeriod): Slot {
+  return {
+    startsAt: new Date(period.startsAt),
+    endsAt: new Date(period.endsAt),
+  };
+}
+
 export async function getAvailability(
-  db: Prisma.TransactionClient,
+  db: BookingQuery,
   input: AvailabilityInput,
   now: Date,
   existing?: { id: number; barberId: number; durationMinutes: number },
   requestedStart?: number,
+  calendarConfig?: CalendarConfig,
 ) {
-  const [location, service] = await Promise.all([
-    db.location.findUnique({
-      where: { id: input.locationId, active: true },
-      select: { id: true, timeZone: true },
-    }),
-    db.service.findUnique({
-      where: { id: input.serviceId, ...(!existing && { active: true }) },
-      select: {
-        id: true,
-        durationMinutes: true,
-        priceMinor: true,
-        currency: true,
-      },
-    }),
-  ]);
+  const [catalog] = await db.$queryRaw<AvailabilityCatalog[]>`
+    SELECT l.time_zone AS "timeZone", s.duration_minutes AS "durationMinutes",
+           s.price_minor AS "priceMinor", s.currency
+    FROM locations l
+    CROSS JOIN services s
+    WHERE l.id = ${input.locationId} AND l.active
+      AND s.id = ${input.serviceId} AND (s.active OR ${Boolean(existing)})
+  `;
 
-  if (!location || !service) {
+  if (!catalog) {
     throw new BookingError("NOT_FOUND", "Локація або послуга недоступна.", 404);
   }
 
+  const { timeZone, ...pricing } = catalog;
+  const location = { id: input.locationId, timeZone };
+  const service = { id: input.serviceId, ...pricing };
   const date = Temporal.PlainDate.from(input.date);
   const { minDate, maxDate } = bookingDateRange(now, location.timeZone);
   if (
@@ -115,46 +144,35 @@ export async function getAvailability(
   }
 
   const day = getBookingDay(date, location.timeZone);
-  const overlapsDay = {
-    startsAt: { lt: day.endsAt },
-    endsAt: { gt: day.startsAt },
-  };
-  const barbers = await db.barber.findMany({
-    where: {
-      locationId: location.id,
-      active: true,
-      ...(input.barberId && { id: input.barberId }),
-    },
-    select: {
-      id: true,
-      name: true,
-      disabledServices: {
-        where: { serviceId: service.id },
-        select: { serviceId: true },
-      },
-      serviceDurations: {
-        where: { serviceId: service.id },
-        select: { durationMinutes: true },
-      },
-      workingHours: {
-        where: { isoWeekday: day.isoWeekday },
-        select: { startMinute: true, endMinute: true },
-      },
-      exceptions: {
-        where: overlapsDay,
-        select: { startsAt: true, endsAt: true, kind: true },
-      },
-      appointments: {
-        where: {
-          ...overlapsDay,
-          status: "CONFIRMED",
-          ...(existing && { id: { not: existing.id } }),
-        },
-        select: { startsAt: true, endsAt: true },
-      },
-    },
-    orderBy: { id: "asc" },
-  });
+  const barbers = await db.$queryRaw<AvailabilityBarber[]>`
+    SELECT b.id, b.name, (excluded.barber_id IS NOT NULL) AS disabled,
+           duration.duration_minutes AS "durationMinutes",
+           to_jsonb(ARRAY(
+             SELECT jsonb_build_object('startMinute', w.start_minute, 'endMinute', w.end_minute)
+             FROM working_hours w
+             WHERE w.barber_id = b.id AND w.iso_weekday = ${day.isoWeekday}
+           )) AS "workingHours",
+           to_jsonb(ARRAY(
+             SELECT jsonb_build_object('startsAt', e.starts_at, 'endsAt', e.ends_at, 'kind', e.kind)
+             FROM schedule_exceptions e
+             WHERE e.barber_id = b.id AND e.starts_at < ${day.endsAt} AND e.ends_at > ${day.startsAt}
+           )) AS exceptions,
+           to_jsonb(ARRAY(
+             SELECT jsonb_build_object('startsAt', a.starts_at, 'endsAt', a.ends_at)
+             FROM appointments a
+             WHERE a.barber_id = b.id AND a.status = 'CONFIRMED'
+               AND a.starts_at < ${day.endsAt} AND a.ends_at > ${day.startsAt}
+               AND a.id IS DISTINCT FROM ${existing?.id ?? null}::integer
+           )) AS appointments
+    FROM barbers b
+    LEFT JOIN barber_service_exclusions excluded
+      ON excluded.barber_id = b.id AND excluded.service_id = ${input.serviceId}
+    LEFT JOIN barber_service_durations duration
+      ON duration.barber_id = b.id AND duration.service_id = ${input.serviceId}
+    WHERE b.location_id = ${location.id} AND b.active
+      AND (${input.barberId ?? null}::integer IS NULL OR b.id = ${input.barberId ?? null}::integer)
+    ORDER BY b.id
+  `;
 
   if (input.barberId && barbers.length === 0) {
     throw new BookingError(
@@ -165,8 +183,7 @@ export async function getAvailability(
   }
 
   const eligible = barbers.filter(
-    ({ id, disabledServices }) =>
-      id === existing?.barberId || !disabledServices.length,
+    ({ id, disabled }) => id === existing?.barberId || !disabled,
   );
   if (input.barberId && eligible.length === 0) {
     throw new BookingError(
@@ -176,26 +193,34 @@ export async function getAvailability(
     );
   }
 
-  const durationFor = (barber: (typeof barbers)[number]) =>
+  const durationFor = (barber: AvailabilityBarber) =>
     existing?.durationMinutes ??
-    barber.serviceDurations[0]?.durationMinutes ??
+    barber.durationMinutes ??
     service.durationMinutes;
   const byBarber = await Promise.all(
     eligible.map(async (barber) => {
       const durationMinutes = durationFor(barber);
-      const busy = await barberBusyPeriods(barber.id, day).catch(() => {
+      let busy: Slot[] = [];
+      try {
+        const calendarId = linkedCalendar(barber.id, calendarConfig);
+        if (calendarId)
+          busy = await googleBusyPeriods(calendarId, day, calendarConfig);
+      } catch {
         throw new BookingError(
           "CALENDAR_UNAVAILABLE",
           "Не вдалося перевірити календар майстра. Спробуй ще раз або обери іншого майстра.",
           503,
         );
-      });
+      }
       return findSlots({
         day,
         durationMinutes,
         workingPeriods: barber.workingHours,
-        exceptions: barber.exceptions,
-        reservations: [...barber.appointments, ...busy],
+        exceptions: barber.exceptions.map((period) => ({
+          ...toSlot(period),
+          kind: period.kind,
+        })),
+        reservations: [...barber.appointments.map(toSlot), ...busy],
         now,
         requestedStart,
       }).map((slot) => ({

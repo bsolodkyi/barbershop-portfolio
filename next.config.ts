@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 import { privatePaths } from "./src/features/public-site/seo";
+import {
+  privatePageHeaders,
+  securityHeaders,
+} from "./src/lib/security-headers";
 
 const workersBuild = process.env.CABINET_CLOUDFLARE_WORKERS === "1";
 
@@ -40,23 +44,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Content-Security-Policy",
-            value:
-              "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
-          },
-        ],
+        headers: securityHeaders,
       },
       ...privatePaths.map((path) => ({
         source: `${path.replace(/\/$/, "")}/:path*`,
-        headers: [
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-        ],
+        headers: privatePageHeaders,
       })),
     ];
   },

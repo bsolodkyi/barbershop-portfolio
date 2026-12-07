@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { cache } from "react";
 import type { Prisma } from "../../generated/booking/client";
-import { bookingDatabase } from "../booking/database";
+import { bookingDatabase, bookingQueryDatabase } from "../booking/database";
 
 type StaffAccess =
   | { role: "ADMIN"; userId: string }
@@ -12,7 +12,7 @@ export async function staffAccessForUser(
   userId: string,
   expectedVersion?: number,
 ): Promise<StaffAccess | null> {
-  const user = await bookingDatabase().user.findUnique({
+  const user = await bookingQueryDatabase().user.findUnique({
     where: {
       id: userId,
       accessEnabled: true,

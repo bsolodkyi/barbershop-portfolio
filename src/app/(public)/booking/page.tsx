@@ -83,8 +83,10 @@ async function loadCatalog(selection: {
 export default async function BookingPage({
   searchParams,
 }: PageProps<"/booking">) {
-  const catalog = await loadCatalog(await searchParams);
-  const { addressLabel } = await getPublicContacts();
+  const [catalog, { addressLabel }] = await Promise.all([
+    searchParams.then(loadCatalog),
+    getPublicContacts(),
+  ]);
 
   return (
     <main className={`site-container ${styles.booking} min-w-0 space-y-6`}>

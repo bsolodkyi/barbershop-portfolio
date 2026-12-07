@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { bookingDatabase } from "../booking/database";
 import { business } from "../public-site/business";
+import { getAdminAuthConfig } from "./auth-config";
 
 function createAdminAuth(baseURL: string, secret: string) {
   return betterAuth({
@@ -38,9 +39,9 @@ function createAdminAuth(baseURL: string, secret: string) {
 let auth: ReturnType<typeof createAdminAuth> | undefined;
 
 export function adminAuth() {
-  const { BOOKING_AUTH_URL, BOOKING_AUTH_SECRET, DATABASE_URL } = process.env;
-  if (!BOOKING_AUTH_URL || !BOOKING_AUTH_SECRET || !DATABASE_URL) return null;
-  auth ??= createAdminAuth(BOOKING_AUTH_URL, BOOKING_AUTH_SECRET);
+  const config = getAdminAuthConfig();
+  if (!config) return null;
+  auth ??= createAdminAuth(config.baseURL, config.secret);
   return auth;
 }
 

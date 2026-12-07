@@ -8,10 +8,10 @@ import {
   limitRequest,
   limitSignInAccount,
 } from "../security/rate-limit";
-import { bookingDatabase } from "../booking/database";
-import { bookingId } from "../booking/availability";
+import { bookingQueryDatabase } from "../booking/database";
+import { bookingId } from "../booking/id";
 import { staffAccessForUser } from "./access";
-import { adminAuth } from "./auth";
+import { getAdminAuthConfig } from "./auth-config";
 import { staffEmail, staffPasswordMaxLength } from "./staff-credentials";
 
 const credentials = z.object({
@@ -31,8 +31,7 @@ export async function signIn(
   });
   if (!input.success) return { error: "Перевір email і пароль." };
 
-  const auth = adminAuth();
-  if (!auth) return { error: "Вхід тимчасово недоступний." };
+  if (!getAdminAuthConfig()) return { error: "Вхід тимчасово недоступний." };
 
   const requestHeaders = await headers();
   try {
@@ -52,7 +51,10 @@ export async function signIn(
 
   try {
     const { email } = input.data;
-    const account = await bookingDatabase().user.findUnique({
+    const { adminAuth } = await import("./auth");
+    const auth = adminAuth();
+    if (!auth) return { error: "Вхід тимчасово недоступний." };
+    const account = await bookingQueryDatabase().user.findUnique({
       where: { email },
       select: { credentialVersion: true },
     });
@@ -86,6 +88,7 @@ export async function signIn(
 }
 
 export async function signOut() {
+  const { adminAuth } = await import("./auth");
   await adminAuth()?.api.signOut({ headers: await headers() });
   redirect("/admin/login");
 }
