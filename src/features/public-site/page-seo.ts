@@ -1,4 +1,4 @@
-import { bookingDatabase } from "../booking/database";
+import { bookingQueryDatabase } from "../booking/database";
 import { galleryPhotoUrl } from "../../lib/photos";
 import { getGalleryPhotos } from "./gallery";
 import { getPublicIndexingConfig } from "./indexing";
@@ -8,7 +8,7 @@ export async function configuredPublicMetadata(path: PublicPath) {
   if (!process.env.DATABASE_URL) return publicMetadata(path);
   const { base } = publicSiteConfig();
   const [custom, photos, config] = await Promise.all([
-    bookingDatabase().publicPageSeo.findUnique({ where: { path } }),
+    bookingQueryDatabase().publicPageSeo.findUnique({ where: { path } }),
     base ? getGalleryPhotos() : [],
     getPublicIndexingConfig(),
   ]);

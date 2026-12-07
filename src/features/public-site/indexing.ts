@@ -1,15 +1,17 @@
 import { cache } from "react";
-import { bookingDatabase } from "../booking/database";
+import { bookingQueryDatabase } from "../booking/database";
 import { publicSiteConfig } from "./seo";
 
 export const publicIndexingSettingsId = 1;
 
 export async function getIndexingPreference() {
   if (!process.env.DATABASE_URL) return null;
-  const setting = await bookingDatabase().publicIndexingSetting.findUnique({
-    where: { id: publicIndexingSettingsId },
-    select: { enabled: true },
-  });
+  const setting = await bookingQueryDatabase().publicIndexingSetting.findUnique(
+    {
+      where: { id: publicIndexingSettingsId },
+      select: { enabled: true },
+    },
+  );
   return setting?.enabled ?? null;
 }
 

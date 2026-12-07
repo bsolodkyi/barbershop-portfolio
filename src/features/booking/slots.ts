@@ -196,6 +196,7 @@ export function findSlots({
   exceptions,
   reservations,
   now,
+  requestedStart,
 }: {
   day: BookingDay;
   durationMinutes: number;
@@ -203,25 +204,45 @@ export function findSlots({
   exceptions: Exception[];
   reservations: Slot[];
   now: Date;
+  requestedStart?: number;
 }): Slot[] {
   const { availability, blocked } = scheduleIntervals(
     day,
     workingPeriods,
     exceptions,
   );
-  blocked.push(...reservations.map(timestamps));
+  const blockers = mergeAvailability([
+    ...blocked,
+    ...reservations.map(timestamps),
+  ]);
+  const duration = durationMinutes * minute;
+  const earliest = Math.max(now.getTime() + 1, requestedStart ?? -Infinity);
   const slots: Slot[] = [];
+  let blockIndex = 0;
   for (const segment of day.segments) {
     const base = day.localMidnight - segment.offset;
-    const first =
-      base + Math.ceil((segment.start - base) / slotStep) * slotStep;
-    for (let start = first; start < segment.end; start += slotStep) {
-      const end = start + durationMinutes * minute;
-      if (
-        start > now.getTime() &&
-        fitsSchedule(start, end, availability, blocked)
-      ) {
-        slots.push({ startsAt: new Date(start), endsAt: new Date(end) });
+    for (const open of availability) {
+      const lower = Math.max(segment.start, open.start, earliest);
+      const upper = Math.min(
+        segment.end - 1,
+        open.end - duration,
+        requestedStart ?? Infinity,
+      );
+      const first = base + Math.ceil((lower - base) / slotStep) * slotStep;
+      for (let start = first; start <= upper; start += slotStep) {
+        while (
+          blockIndex < blockers.length &&
+          blockers[blockIndex].end <= start
+        ) {
+          blockIndex++;
+        }
+        const end = start + duration;
+        if (
+          blockIndex === blockers.length ||
+          end <= blockers[blockIndex].start
+        ) {
+          slots.push({ startsAt: new Date(start), endsAt: new Date(end) });
+        }
       }
     }
   }

@@ -1,3 +1,4 @@
+import { purgePublicPages } from "../../../../features/public-site/purge-worker-cache";
 import { isStaffRequestOrigin } from "../../../../features/admin/auth";
 import { revalidatePath } from "next/cache";
 import { getStaffAccess } from "../../../../features/admin/access";
@@ -31,6 +32,7 @@ export async function DELETE(request: Request, { params }: Context) {
   const id = bookingId.safeParse((await params).id);
   if (!id.success) return new Response(null, { status: 404 });
   await bookingDatabase().galleryPhoto.deleteMany({ where: { id: id.data } });
+  await purgePublicPages();
   revalidatePath("/");
   return new Response(null, { status: 204 });
 }

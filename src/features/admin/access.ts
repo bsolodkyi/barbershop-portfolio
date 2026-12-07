@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { cache } from "react";
 import type { Prisma } from "../../generated/booking/client";
 import { bookingDatabase } from "../booking/database";
-import { getStaffSession } from "./auth";
 
 type StaffAccess =
   | { role: "ADMIN"; userId: string }
@@ -27,7 +27,13 @@ export async function staffAccessForUser(
 }
 
 export const getStaffAccess = cache(async () => {
-  const session = await getStaffSession();
+  const requestHeaders = await headers();
+  if (!requestHeaders.has("cookie")) return null;
+
+  const { adminAuth } = await import("./auth");
+  const session = await adminAuth()?.api.getSession({
+    headers: requestHeaders,
+  });
   return session ? staffAccessForUser(session.user.id) : null;
 });
 

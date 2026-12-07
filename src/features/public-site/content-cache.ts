@@ -1,9 +1,9 @@
 import { cache } from "react";
-import { bookingDatabase } from "../booking/database";
+import { bookingQueryDatabase } from "../booking/database";
 
 const readRevision = cache(async () => {
   const { revision } =
-    await bookingDatabase().publicContentRevision.findUniqueOrThrow({
+    await bookingQueryDatabase().publicContentRevision.findUniqueOrThrow({
       where: { id: 1 },
       select: { revision: true },
     });

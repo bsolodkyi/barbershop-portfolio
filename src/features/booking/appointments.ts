@@ -69,7 +69,13 @@ export async function createBooking(
   clock = () => new Date(),
 ) {
   return reserve(db, async (tx) => {
-    const { slots, service } = await getAvailability(tx, input, clock());
+    const { slots, service } = await getAvailability(
+      tx,
+      input,
+      clock(),
+      undefined,
+      Date.parse(input.startsAt),
+    );
     const slot = requestedSlot(slots, input.startsAt);
     const customer = await tx.client.upsert({
       where: { phone: input.phone },
@@ -164,6 +170,7 @@ export async function rescheduleBooking(
       },
       now,
       appointment,
+      Date.parse(input.startsAt),
     );
     const slot = requestedSlot(slots, input.startsAt);
     const moved = await tx.appointment.update({

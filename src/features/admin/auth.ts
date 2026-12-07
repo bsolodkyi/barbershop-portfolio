@@ -1,7 +1,6 @@
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
-import { headers } from "next/headers";
 import { bookingDatabase } from "../booking/database";
 import { business } from "../public-site/business";
 
@@ -48,8 +47,4 @@ export function adminAuth() {
 export function isStaffRequestOrigin(request: Request) {
   const base = process.env.BOOKING_AUTH_URL;
   return !!base && request.headers.get("origin") === new URL(base).origin;
-}
-
-export async function getStaffSession() {
-  return adminAuth()?.api.getSession({ headers: await headers() });
 }

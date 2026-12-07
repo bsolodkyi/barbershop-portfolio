@@ -2,7 +2,7 @@ import {
   bookingDateRange,
   getWorkingDates,
 } from "../../../features/booking/availability";
-import { bookingDatabase } from "../../../features/booking/database";
+import { bookingQueryDatabase } from "../../../features/booking/database";
 import {
   getPublicBarbers,
   getPublicServices,
@@ -57,7 +57,7 @@ async function loadCatalog(selection: {
     .map(({ id, name, services }) => ({ id, name, services }));
   const range = bookingDateRange(new Date(), location.timeZone);
   const workingDates = await getWorkingDates(
-    bookingDatabase(),
+    bookingQueryDatabase(),
     localBarbers.map(({ id }) => id),
     location.timeZone,
     range,

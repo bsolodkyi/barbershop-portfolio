@@ -1,5 +1,6 @@
 "use server";
 
+import { purgePublicPages } from "../public-site/purge-worker-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bookingId } from "../booking/availability";
@@ -53,6 +54,7 @@ export async function saveService(
     await db.service.create({ data: { ...data, currency: "UAH" } });
   else if (!(await db.service.updateMany({ where: { id }, data })).count)
     return { error: "Послугу не знайдено." };
+  await purgePublicPages();
   revalidatePath("/admin/services");
   return { message: "Послугу збережено." };
 }
@@ -95,6 +97,7 @@ export async function saveBarber(
   } else if (!(await db.barber.updateMany({ where: { id }, data })).count) {
     return { error: "Майстра не знайдено." };
   }
+  await purgePublicPages();
   revalidatePath("/admin/barbers");
   revalidatePath("/barbers");
   revalidatePath("/");
@@ -126,6 +129,7 @@ export async function saveBarberDuration(
       update: { durationMinutes: minutes.data },
     });
   }
+  await purgePublicPages();
   revalidatePath(`/admin/barbers/${barberId}/durations`);
   revalidatePath("/");
   revalidatePath("/services");
@@ -155,6 +159,7 @@ export async function saveBarberServiceAvailability(
       skipDuplicates: true,
     });
   }
+  await purgePublicPages();
   revalidatePath(`/admin/barbers/${barberId}/durations`);
   revalidatePath("/admin/appointments/new");
   revalidatePath("/");

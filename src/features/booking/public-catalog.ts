@@ -1,5 +1,5 @@
 import { cachePublicData } from "../public-site/content-cache";
-import { bookingDatabase } from "./database";
+import { bookingQueryDatabase } from "./database";
 import { formatDuration } from "./duration";
 
 const publicBarber = { active: true, location: { active: true } };
@@ -7,7 +7,7 @@ const publicBarber = { active: true, location: { active: true } };
 export const getPublicServices = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
 
-  const db = bookingDatabase();
+  const db = bookingQueryDatabase();
   const [barberCount, services] = await Promise.all([
     db.barber.count({ where: publicBarber }),
     db.service.findMany({
@@ -64,7 +64,7 @@ export function serviceDetailsPath(service: {
 export const getPublicBarbers = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
 
-  return bookingDatabase().barber.findMany({
+  return bookingQueryDatabase().barber.findMany({
     where: publicBarber,
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: {

@@ -1,5 +1,6 @@
 "use server";
 
+import { purgePublicPages } from "../public-site/purge-worker-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ReviewStatus } from "../../generated/booking/client";
@@ -24,6 +25,7 @@ export async function moderateReview(
     data: { status: status.data },
   });
   if (!count) return { error: "Статус відгуку змінився. Онови сторінку." };
+  await purgePublicPages();
   revalidatePath("/admin/reviews");
   revalidatePath("/");
   revalidatePath("/reviews");

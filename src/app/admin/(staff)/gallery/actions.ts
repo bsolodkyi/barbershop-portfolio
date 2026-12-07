@@ -1,5 +1,6 @@
 "use server";
 
+import { purgePublicPages } from "../../../../features/public-site/purge-worker-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "../../../../features/admin/access";
@@ -25,6 +26,7 @@ export async function saveGalleryDescription(
     data: { description: description.data },
   });
   if (!saved.count) return { error: "Фото вже видалено." };
+  await purgePublicPages();
   revalidatePath("/");
   revalidatePath("/admin/gallery");
   return { message: "Опис збережено." };

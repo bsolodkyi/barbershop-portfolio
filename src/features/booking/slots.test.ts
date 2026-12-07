@@ -86,6 +86,30 @@ describe("booking availability", () => {
     ).toEqual(["08:00", "08:45"]);
   });
 
+  it("checks a requested start using the same grid, breaks and overlap rules as discovery", () => {
+    const config = {
+      day: inputDay("2026-11-23"),
+      durationMinutes: 30,
+      workingPeriods: [{ startMinute: 601, endMinute: 690 }],
+      now: new Date("2026-11-23T08:00:00Z"),
+      exceptions: [],
+      reservations: [
+        {
+          startsAt: new Date("2026-11-23T08:45:00Z"),
+          endsAt: new Date("2026-11-23T09:00:00Z"),
+        },
+      ],
+    };
+    const slots = findSlots(config);
+    expect(times(slots)).toEqual(["08:15", "09:00"]);
+    for (const time of ["08:00", "08:15", "08:16", "08:30", "09:00", "09:15"]) {
+      const requestedStart = Date.parse(`2026-11-23T${time}:00Z`);
+      expect(findSlots({ ...config, requestedStart })).toEqual(
+        slots.filter(({ startsAt }) => startsAt.getTime() === requestedStart),
+      );
+    }
+  });
+
   it("does not offer a working period that disappears at the spring transition", () => {
     const day = inputDay("2026-03-29");
     expect(day.endsAt.getTime() - day.startsAt.getTime()).toBe(

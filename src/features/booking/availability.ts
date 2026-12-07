@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/booking/client";
 import { barberBusyPeriods } from "../calendar/sync";
 import { BookingError } from "./http";
+import { bookingId } from "./id";
 import {
   findSlots,
   getBookingDay,
@@ -10,11 +11,7 @@ import {
   hasWorkingTime,
 } from "./slots";
 
-export const bookingId = z.preprocess(
-  (value) =>
-    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value,
-  z.int32().positive(),
-);
+export { bookingId } from "./id";
 
 export const availabilityInput = z.object({
   locationId: bookingId,
@@ -82,20 +79,23 @@ export async function getAvailability(
   input: AvailabilityInput,
   now: Date,
   existing?: { id: number; barberId: number; durationMinutes: number },
+  requestedStart?: number,
 ) {
-  const location = await db.location.findUnique({
-    where: { id: input.locationId, active: true },
-    select: { id: true, timeZone: true },
-  });
-  const service = await db.service.findUnique({
-    where: { id: input.serviceId, ...(!existing && { active: true }) },
-    select: {
-      id: true,
-      durationMinutes: true,
-      priceMinor: true,
-      currency: true,
-    },
-  });
+  const [location, service] = await Promise.all([
+    db.location.findUnique({
+      where: { id: input.locationId, active: true },
+      select: { id: true, timeZone: true },
+    }),
+    db.service.findUnique({
+      where: { id: input.serviceId, ...(!existing && { active: true }) },
+      select: {
+        id: true,
+        durationMinutes: true,
+        priceMinor: true,
+        currency: true,
+      },
+    }),
+  ]);
 
   if (!location || !service) {
     throw new BookingError("NOT_FOUND", "Локація або послуга недоступна.", 404);
@@ -197,6 +197,7 @@ export async function getAvailability(
         exceptions: barber.exceptions,
         reservations: [...barber.appointments, ...busy],
         now,
+        requestedStart,
       }).map((slot) => ({
         ...slot,
         durationMinutes,

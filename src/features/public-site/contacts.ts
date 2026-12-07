@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/booking/client";
-import { bookingDatabase } from "../booking/database";
+import { bookingQueryDatabase } from "../booking/database";
 import { business } from "./business";
 import { cachePublicData } from "./content-cache";
 
@@ -27,6 +27,6 @@ export async function readPublicContacts(
 
 export const getPublicContacts = cachePublicData(async () =>
   process.env.DATABASE_URL
-    ? readPublicContacts(bookingDatabase())
+    ? readPublicContacts(bookingQueryDatabase())
     : defaultContacts,
 );

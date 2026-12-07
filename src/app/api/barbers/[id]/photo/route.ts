@@ -1,3 +1,4 @@
+import { purgePublicPages } from "../../../../../features/public-site/purge-worker-cache";
 import { isStaffRequestOrigin } from "../../../../../features/admin/auth";
 import { decodePhoto } from "../../../../../lib/image-upload";
 import { webpResponse } from "../../../../../lib/photos";
@@ -60,6 +61,7 @@ export async function PUT(request: Request, context: Context) {
     create: { barberId: id, bytes },
     update: { bytes },
   });
+  await purgePublicPages();
   return new Response(null, { status: 204 });
 }
 
@@ -75,5 +77,6 @@ export async function DELETE(request: Request, context: Context) {
     return new Response(null, { status: 403 });
   }
   await bookingDatabase().barberPhoto.deleteMany({ where: { barberId: id } });
+  await purgePublicPages();
   return new Response(null, { status: 204 });
 }

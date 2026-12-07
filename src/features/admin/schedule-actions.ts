@@ -7,6 +7,7 @@ import { localBookingDate } from "../booking/availability";
 import { bookingDatabase } from "../booking/database";
 import { BookingError } from "../booking/http";
 import { coversAppointment, getBookingDay } from "../booking/slots";
+import { purgePublicPages } from "../public-site/purge-worker-cache";
 import { requireAdmin } from "./access";
 import type { FormResult } from "./form";
 import { normalizeTime, weekdayHoursKey, zonedDateTime } from "./schedule";
@@ -96,6 +97,7 @@ async function changeSchedule(
     }
     throw error;
   }
+  await purgePublicPages();
   revalidatePath("/admin/schedule");
   return { message: "Графік збережено." };
 }

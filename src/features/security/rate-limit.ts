@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import type { Prisma } from "../../generated/booking/client";
+import { neon } from "@neondatabase/serverless";
+import { Prisma } from "../../generated/booking/client";
 import { bookingDatabase } from "../booking/database";
 
 const policies = {
@@ -14,7 +15,7 @@ export async function takeRateLimit(
   limit: number,
   seconds: number,
 ): Promise<number | null> {
-  const [result] = await bookingDatabase().$queryRaw<{ retryAfter: number }[]>`
+  const query = Prisma.sql`
     WITH expired AS (
       DELETE FROM request_rate_limits
       WHERE ("bucket", "expires_at") IN (
@@ -44,7 +45,22 @@ export async function takeRateLimit(
     END AS "retryAfter"
     FROM window_end
   `;
+  const [result] = await runRateLimitQuery(query);
   return result.retryAfter || null;
+}
+
+async function runRateLimitQuery(query: Prisma.Sql) {
+  if (process.env.CABINET_CLOUDFLARE_WORKERS !== "1") {
+    return bookingDatabase().$queryRaw<{ retryAfter: number }[]>(query);
+  }
+
+  const { DATABASE_URL } = process.env;
+  if (!DATABASE_URL)
+    throw new Error("DATABASE_URL is required for rate limiting.");
+  // The single SQL statement updates and checks the counter atomically.
+  return (await neon(DATABASE_URL).query(query.text, query.values)) as {
+    retryAfter: number;
+  }[];
 }
 
 function fingerprint(value: string, secret: string) {

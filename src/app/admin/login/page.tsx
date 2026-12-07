@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaffAccess } from "../../../features/admin/access";
-import { bookingId } from "../../../features/booking/availability";
+import { bookingId } from "../../../features/booking/id";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Вхід в адмінку" };

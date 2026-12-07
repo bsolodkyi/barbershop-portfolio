@@ -1,5 +1,6 @@
 "use server";
 
+import { purgePublicPages } from "../../../../features/public-site/purge-worker-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "../../../../features/admin/access";
@@ -47,6 +48,7 @@ export async function saveContacts(
     create: { id: publicContactsId, ...data },
     update: data,
   });
+  await purgePublicPages();
   revalidatePath("/", "layout");
   revalidatePath("/admin/contacts");
   return { message: "Контакти збережено." };

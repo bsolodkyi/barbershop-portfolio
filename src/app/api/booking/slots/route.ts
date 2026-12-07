@@ -2,7 +2,7 @@ import {
   availabilityInput,
   getAvailability,
 } from "../../../../features/booking/availability";
-import { bookingDatabase } from "../../../../features/booking/database";
+import { bookingQueryDatabase } from "../../../../features/booking/database";
 import {
   bookingFailure,
   bookingJson,
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     }
 
     return bookingJson(
-      await getAvailability(bookingDatabase(), input.data, new Date()),
+      await getAvailability(bookingQueryDatabase(), input.data, new Date()),
     );
   } catch (error) {
     return bookingFailure(error);

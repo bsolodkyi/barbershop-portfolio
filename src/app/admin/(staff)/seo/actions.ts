@@ -1,5 +1,6 @@
 "use server";
 
+import { purgePublicPages } from "../../../../features/public-site/purge-worker-cache";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "../../../../features/admin/access";
@@ -42,6 +43,7 @@ export async function savePageSeo(
     create: { path, ...data },
     update: data,
   });
+  await purgePublicPages();
   revalidatePath(path);
   revalidatePath("/admin/seo");
   return { message: "SEO налаштування збережено." };
@@ -58,6 +60,7 @@ export async function saveIndexingPreference(
     create: { id: publicIndexingSettingsId, enabled },
     update: { enabled },
   });
+  await purgePublicPages();
   revalidatePath("/", "layout");
   revalidatePath("/robots.txt");
   revalidatePath("/sitemap.xml");

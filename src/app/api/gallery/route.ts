@@ -1,3 +1,4 @@
+import { purgePublicPages } from "../../../features/public-site/purge-worker-cache";
 import { isStaffRequestOrigin } from "../../../features/admin/auth";
 import { revalidatePath } from "next/cache";
 import { getStaffAccess } from "../../../features/admin/access";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     data: photo,
     select: { id: true },
   });
+  await purgePublicPages();
   revalidatePath("/");
   return Response.json(created, { status: 201 });
 }

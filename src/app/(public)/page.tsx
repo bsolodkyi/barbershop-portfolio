@@ -57,15 +57,21 @@ export default async function Home() {
         />
       )}
       <section className="site-hero" aria-labelledby="site-title">
-        <Image
-          className="site-hero__photo"
-          src="/demo/barbershop-hero.webp"
-          alt=""
-          fill
-          sizes="100vw"
-          preload
-          unoptimized={process.env.CABINET_CLOUDFLARE_WORKERS === "1"}
-        />
+        <picture>
+          <source
+            sizes="100vw"
+            srcSet="/demo/barbershop-hero-640.webp 640w, /demo/barbershop-hero-1080.webp 1080w, /demo/barbershop-hero-1320.webp 1320w, /demo/barbershop-hero.webp 1774w"
+          />
+          <Image
+            className="site-hero__photo"
+            src="/demo/barbershop-hero.webp"
+            alt=""
+            fill
+            loading="eager"
+            fetchPriority="high"
+            unoptimized
+          />
+        </picture>
         <div className="site-container site-hero__content">
           <div>
             <Image

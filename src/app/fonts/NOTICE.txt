@@ -1,5 +1,6 @@
 e-Ukraine and e-Ukraine Head
 Copyright 2020 Dmytro Rastvortsev, Fedoriv Agency.
 Original font files from https://thedigital.gov.ua/fonts
+The web fonts are format conversions of the original OpenType files.
 Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/

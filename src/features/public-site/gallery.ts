@@ -1,9 +1,9 @@
-import { bookingDatabase } from "../booking/database";
+import { bookingQueryDatabase } from "../booking/database";
 import { cachePublicData } from "./content-cache";
 
 export const getGalleryPhotos = cachePublicData(async () => {
   if (!process.env.DATABASE_URL) return [];
-  return bookingDatabase().galleryPhoto.findMany({
+  return bookingQueryDatabase().galleryPhoto.findMany({
     orderBy: { id: "asc" },
     select: { id: true, description: true, width: true, height: true },
   });

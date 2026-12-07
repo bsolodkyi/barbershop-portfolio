@@ -19,7 +19,7 @@ import {
   localBookingDate,
 } from "../../../features/booking/availability";
 import { bookingDatabase } from "../../../features/booking/database";
-import { getBookingDay } from "../../../features/booking/slots";
+import { getBookingDays } from "../../../features/booking/slots";
 import { barberBusyPeriods } from "../../../features/calendar/sync";
 
 import { CabinetSelect } from "../../../components/ui/cabinet-select";
@@ -65,10 +65,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const view = parseCalendarView(search.view);
   const today = localBookingDate(new Date(), timeZone);
   const dates = calendarDates(date, view);
-  const daysInView = dates.map((date) => ({
-    date,
-    ...getBookingDay(date, timeZone),
-  }));
+  const daysInView = getBookingDays(dates[0], dates.at(-1)!, timeZone).map(
+    ({ day }, index) => ({ date: dates[index], ...day }),
+  );
   const range = {
     startsAt: daysInView[0].startsAt,
     endsAt: daysInView.at(-1)!.endsAt,
