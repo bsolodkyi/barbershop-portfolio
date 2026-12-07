@@ -95,7 +95,7 @@ async function loadSlots(
 ): Promise<Availability> {
   const response = await fetch(
     `/api/booking/slots?${new URLSearchParams(query)}`,
-    { signal },
+    { credentials: "omit", signal },
   );
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
@@ -303,6 +303,7 @@ export function BookingForm({
     try {
       const response = await fetch("/api/booking/appointments", {
         method: "POST",
+        credentials: "omit",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...availability.query,
