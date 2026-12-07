@@ -28,7 +28,7 @@ describe("public page edge cache", () => {
   it("caches public HTML at the edge while preserving browser cache controls", () => {
     const { headers } = policy("/services/12");
     expect(headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "public, s-maxage=300",
+      "public, max-age=300, stale-while-revalidate=60, stale-if-error=0",
     );
     expect(headers.get("Cache-Control")).toBe("private, no-store");
     expect(headers.get("Cache-Tag")).toBe(publicPagesCacheTag);

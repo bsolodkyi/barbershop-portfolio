@@ -44,7 +44,12 @@ export function applyWorkerCachePolicy(request, response, receivedAt) {
     !headers.has("Set-Cookie") &&
     headers.get("Content-Type")?.startsWith("text/html")
   ) {
-    headers.set("Cloudflare-CDN-Cache-Control", `public, s-maxage=${ttl}`);
+    headers.set(
+      "Cloudflare-CDN-Cache-Control",
+      pathname === "/booking"
+        ? `public, s-maxage=${ttl}`
+        : `public, max-age=${ttl}, stale-while-revalidate=60, stale-if-error=0`,
+    );
     headers.set("Cache-Tag", publicPagesCacheTag);
     headers.append("Vary", ["Host", ...bypassHeaders].join(", "));
   } else {
