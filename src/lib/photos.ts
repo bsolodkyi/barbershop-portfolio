@@ -1,4 +1,6 @@
 export const maxPhotoBytes = 8 * 1024 * 1024;
+export const galleryThumbnailWidths = [320, 640] as const;
+export type GalleryThumbnailWidth = (typeof galleryThumbnailWidths)[number];
 
 export function webpResponse(
   bytes: Uint8Array,
@@ -16,6 +18,6 @@ export function webpResponse(
   });
 }
 
-export function galleryPhotoUrl(id: number) {
-  return `/api/gallery/${id}`;
+export function galleryPhotoUrl(id: number, width?: GalleryThumbnailWidth) {
+  return `/api/gallery/${id}${width ? `?w=${width}` : ""}`;
 }

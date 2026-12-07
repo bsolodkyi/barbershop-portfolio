@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { business } from "../../features/public-site/business";
 import { BookingStartLink } from "./booking-start-link";
 
@@ -15,20 +15,16 @@ const navigation = [
 export function PublicHeader() {
   const header = useRef<HTMLElement>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const element = header.current;
     const shell = element?.parentElement;
     if (!element || !shell) return;
 
-    const measure = () => {
-      shell.style.setProperty(
-        "--site-header-height",
-        `${element.getBoundingClientRect().height}px`,
-      );
-    };
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(element);
+    const resize = new ResizeObserver(([entry]) => {
+      const height = entry.borderBoxSize[0].blockSize;
+      shell.style.setProperty("--site-header-height", `${height}px`);
+    });
+    resize.observe(element, { box: "border-box" });
     return () => {
       resize.disconnect();
       shell.style.removeProperty("--site-header-height");

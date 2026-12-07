@@ -1,6 +1,5 @@
 "use client";
 
-import Image, { type ImageProps } from "next/image";
 import { useEffect, useState } from "react";
 
 export function PublicPhoto({
@@ -9,8 +8,14 @@ export function PublicPhoto({
   width,
   height,
   className,
+  sources,
+  sizes,
   manualRetry = false,
-}: Pick<ImageProps, "alt" | "className"> & {
+}: {
+  alt: string;
+  className?: string;
+  sources?: { src: string; width: number }[];
+  sizes?: string;
   src: string;
   width: number;
   height: number;
@@ -54,16 +59,23 @@ export function PublicPhoto({
     );
   }
 
+  const withRetry = (url: string) =>
+    attempt ? `${url}${url.includes("?") ? "&" : "?"}retry=${attempt}` : url;
+
   return (
-    <Image
-      src={
-        attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}` : src
-      }
+    // eslint-disable-next-line @next/next/no-img-element -- The media routes supply the responsive WebP variants.
+    <img
+      src={withRetry(src)}
+      srcSet={sources
+        ?.map(({ src, width }) => `${withRetry(src)} ${width}w`)
+        .join(", ")}
+      sizes={sizes}
+      loading="lazy"
+      decoding="async"
       alt={alt}
       width={width}
       height={height}
       className={className}
-      unoptimized
       onError={() => setState(attempt ? "unavailable" : "retrying")}
     />
   );

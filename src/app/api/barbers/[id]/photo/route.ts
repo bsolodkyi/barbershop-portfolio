@@ -6,9 +6,11 @@ import {
   canManageBarberPhoto,
   getStaffAccess,
 } from "../../../../../features/admin/access";
-import { bookingId } from "../../../../../features/booking/availability";
+import { barberThumbnailWidths } from "../../../../../features/booking/barber-photo";
+import { bookingId } from "../../../../../features/booking/id";
 import { bookingDatabase } from "../../../../../features/booking/database";
-import { getBarberPhotoBytes } from "../../../../../features/booking/photo-reads";
+import { getBarberPhoto } from "../../../../../features/booking/photo-reads";
+import { getBarberThumbnail } from "../../../../../features/booking/photo-thumbnails";
 
 export const runtime = "nodejs";
 
@@ -28,7 +30,15 @@ export async function GET(request: Request, context: Context) {
     return new Response(null, { status: 404 });
   }
 
-  const bytes = await getBarberPhotoBytes(id, preview);
+  const rawWidth = searchParams.get("w");
+  const width = barberThumbnailWidths.find(
+    (value) => String(value) === rawWidth,
+  );
+  if (rawWidth !== null && (width === undefined || preview))
+    return new Response(null, { status: 400 });
+  const bytes = width
+    ? await getBarberThumbnail(id, width)
+    : (await getBarberPhoto(id, preview))?.bytes;
   if (!bytes) return new Response(null, { status: 404 });
 
   return webpResponse(bytes, {

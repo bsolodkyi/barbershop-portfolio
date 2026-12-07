@@ -283,22 +283,45 @@ model BarberServiceExclusion {
 }
 
 model BarberPhoto {
-  barberId  Int      @id @map("barber_id")
-  bytes     Bytes
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  barber    Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  barberId   Int                    @id @map("barber_id")
+  bytes      Bytes
+  updatedAt  DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  barber     Barber                 @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  thumbnails BarberPhotoThumbnail[]
 
   @@map("barber_photos")
 }
 
+model BarberPhotoThumbnail {
+  barberId Int         @map("barber_id")
+  width    Int
+  sourceAt DateTime    @map("source_at") @db.Timestamptz(3)
+  bytes    Bytes
+  photo    BarberPhoto @relation(fields: [barberId], references: [barberId], onDelete: Cascade)
+
+  @@id([barberId, width])
+  @@map("barber_photo_thumbnails")
+}
+
 model GalleryPhoto {
-  id          Int    @id @default(autoincrement())
-  description String @default("") @db.VarChar(200)
+  id          Int                     @id @default(autoincrement())
+  description String                  @default("") @db.VarChar(200)
   bytes       Bytes
   width       Int
   height      Int
+  thumbnails  GalleryPhotoThumbnail[]
 
   @@map("gallery_photos")
+}
+
+model GalleryPhotoThumbnail {
+  photoId Int          @map("photo_id")
+  width   Int
+  bytes   Bytes
+  photo   GalleryPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@id([photoId, width])
+  @@map("gallery_photo_thumbnails")
 }
 
 model PublicContacts {

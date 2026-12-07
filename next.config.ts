@@ -10,12 +10,16 @@ const nextConfig: NextConfig = {
   },
   // Resolve canonical and robots metadata in the initial HTML head.
   htmlLimitedBots: /.*/,
-  ...(workersBuild && {
-    turbopack: {
-      resolveAlias: {
+  experimental: { inlineCss: true },
+  turbopack: {
+    resolveAlias: {
+      "../build/polyfills/polyfill-module": "./src/lib/browser-polyfills.ts",
+      ...(workersBuild && {
         "@js-temporal/polyfill": "./src/lib/worker-temporal.ts",
-      },
+      }),
     },
+  },
+  ...(workersBuild && {
     env: {
       CABINET_CLOUDFLARE_WORKERS: "1",
       CABINET_CLOUDFLARE_PREVIEW:

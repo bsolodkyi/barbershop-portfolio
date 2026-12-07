@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { BarberCards } from "../../components/layout/barber-cards";
 import { HomeGallery } from "../../components/layout/home-gallery";
@@ -57,30 +56,27 @@ export default async function Home() {
         />
       )}
       <section className="site-hero" aria-labelledby="site-title">
-        <picture>
-          <source
-            sizes="100vw"
-            srcSet="/demo/barbershop-hero-640.webp 640w, /demo/barbershop-hero-1080.webp 1080w, /demo/barbershop-hero-1320.webp 1320w, /demo/barbershop-hero.webp 1774w"
-          />
-          <Image
-            className="site-hero__photo"
-            src="/demo/barbershop-hero.webp"
-            alt=""
-            fill
-            loading="eager"
-            fetchPriority="high"
-            unoptimized
-          />
-        </picture>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Responsive WebP assets are generated offline. */}
+        <img
+          className="site-hero__photo"
+          src="/demo/barbershop-hero.webp"
+          srcSet="/demo/barbershop-hero-640.webp 640w, /demo/barbershop-hero-1080.webp 1080w, /demo/barbershop-hero-1320.webp 1320w, /demo/barbershop-hero-1440.webp 1440w, /demo/barbershop-hero.webp 1774w"
+          sizes="100vw"
+          alt=""
+          width={1774}
+          height={887}
+          loading="eager"
+          fetchPriority="high"
+        />
         <div className="site-container site-hero__content">
           <div>
-            <Image
+            {/* eslint-disable-next-line @next/next/no-img-element -- This WebP emblem is already sized for the hero. */}
+            <img
               className="site-hero__emblem"
-              src="/brand/cabinet-74.png"
+              src="/brand/cabinet-74.webp"
               alt=""
               width={100}
               height={100}
-              unoptimized
             />
             <p className="site-kicker">Барбершоп · {business.city}</p>
             <h1 id="site-title" className="site-display">

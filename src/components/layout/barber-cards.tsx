@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { barberPhotoUrl } from "../../features/booking/barber-photo";
+import {
+  barberPhotoUrl,
+  barberThumbnailWidths,
+} from "../../features/booking/barber-photo";
 import type { getPublicBarbers } from "../../features/booking/public-catalog";
 import { HorizontalRail } from "./horizontal-rail";
 import { PublicPhoto } from "./public-photo";
@@ -27,6 +30,7 @@ export function BarberCards({
       aria-label="Доступні майстри"
     >
       {barbers.map((barber) => {
+        const photo = barber.photo;
         const excluded = new Set(
           barber.disabledServices.map(({ serviceId }) => serviceId),
         );
@@ -34,10 +38,25 @@ export function BarberCards({
         return (
           <li key={barber.id} className="site-card barber-card">
             <div className="barber-card__profile">
-              {barber.photo && (
+              {photo && (
                 <PublicPhoto
-                  key={barber.photo.updatedAt.getTime()}
-                  src={barberPhotoUrl(barber.id, barber.photo.updatedAt)}
+                  key={photo.updatedAt.getTime()}
+                  src={barberPhotoUrl(
+                    barber.id,
+                    photo.updatedAt,
+                    false,
+                    barberThumbnailWidths[0],
+                  )}
+                  sources={barberThumbnailWidths.map((width) => ({
+                    src: barberPhotoUrl(
+                      barber.id,
+                      photo.updatedAt,
+                      false,
+                      width,
+                    ),
+                    width,
+                  }))}
+                  sizes="(max-width: 296px) 68px, (max-width: 487px) 23vw, 112px"
                   alt={`Фото майстра ${barber.name}`}
                   width={112}
                   height={140}
