@@ -51,6 +51,7 @@ export function BarberCards({
             </div>
             {bookable ? (
               <Link
+                prefetch={false}
                 className="site-text-link barber-card__booking"
                 href={`/booking?barberId=${barber.id}`}
                 aria-describedby={`barber-name-${barber.id}`}

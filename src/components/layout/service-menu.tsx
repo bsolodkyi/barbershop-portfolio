@@ -26,6 +26,7 @@ export function ServiceMenu({
           className={index >= previewCount ? "service-menu__extra" : undefined}
         >
           <Link
+            prefetch={false}
             className="service-menu__entry"
             href={
               (descriptions && serviceDetailsPath(service)) ||

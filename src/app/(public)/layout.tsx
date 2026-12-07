@@ -27,7 +27,7 @@ export default async function PublicLayout({
       </div>
       <footer className="site-footer">
         <div className="site-container site-footer__content">
-          <Link href="/" className="site-brand">
+          <Link prefetch={false} href="/" className="site-brand">
             {business.name}
           </Link>
           <a
@@ -37,7 +37,9 @@ export default async function PublicLayout({
             <span className="site-footer__instagram-label">Instagram</span>
             {contacts.instagramLabel}
           </a>
-          <Link href="/#contacts">Контакти</Link>
+          <Link prefetch={false} href="/#contacts">
+            Контакти
+          </Link>
         </div>
       </footer>
     </div>

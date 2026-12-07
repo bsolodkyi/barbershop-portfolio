@@ -55,6 +55,7 @@ export default async function ServiceDetailsPage({ params }: Props) {
     <main className="site-price-section">
       <div className="site-container site-section">
         <Link
+          prefetch={false}
           className="site-text-link inline-flex min-h-11 items-center"
           href="/services"
         >
@@ -76,7 +77,7 @@ export default async function ServiceDetailsPage({ params }: Props) {
         </dl>
         {availableBarbers.length > 0 && (
           <>
-            <Link className="site-button" href={bookingUrl}>
+            <Link prefetch={false} className="site-button" href={bookingUrl}>
               Записатися на послугу
             </Link>
             <section className="grid min-w-0 gap-1">
@@ -85,6 +86,7 @@ export default async function ServiceDetailsPage({ params }: Props) {
                 {availableBarbers.map(({ id, name }) => (
                   <li key={id}>
                     <Link
+                      prefetch={false}
                       className="site-text-link inline-flex min-h-11 items-center wrap-anywhere"
                       href={`${bookingUrl}&barberId=${id}`}
                     >

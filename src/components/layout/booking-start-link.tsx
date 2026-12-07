@@ -12,6 +12,7 @@ export function BookingStartLink({
 }) {
   return (
     <Link
+      prefetch={false}
       href="/booking"
       className={className}
       onNavigate={(event) => {

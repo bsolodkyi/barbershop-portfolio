@@ -83,10 +83,11 @@ export default async function Home() {
             <p className="site-hero__lead">Чоловічі та жіночі стрижки</p>
           </div>
           <div className="site-actions site-hero__actions">
-            <Link className="site-button" href="/booking">
+            <Link prefetch={false} className="site-button" href="/booking">
               Записатися онлайн
             </Link>
             <Link
+              prefetch={false}
               className="site-hero__services site-text-link"
               href="#services"
             >
@@ -147,7 +148,7 @@ export default async function Home() {
               Відгуки
             </h2>
             {reviews.length > 0 && (
-              <Link className="site-text-link" href="/reviews">
+              <Link prefetch={false} className="site-text-link" href="/reviews">
                 Усі відгуки
               </Link>
             )}

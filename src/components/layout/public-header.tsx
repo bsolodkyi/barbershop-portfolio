@@ -38,12 +38,12 @@ export function PublicHeader() {
   return (
     <header ref={header} className="site-header">
       <div className="site-container site-header__content">
-        <Link href="/" className="site-brand">
+        <Link prefetch={false} href="/" className="site-brand">
           {business.name}
         </Link>
         <nav aria-label="Головна навігація" className="site-nav">
           {navigation.map(({ href, label }) => (
-            <Link key={href} href={href}>
+            <Link prefetch={false} key={href} href={href}>
               {label}
             </Link>
           ))}
