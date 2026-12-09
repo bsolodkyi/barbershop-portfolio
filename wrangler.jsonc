@@ -8,6 +8,7 @@
   "alias": { "@js-temporal/polyfill": "./src/lib/worker-temporal.ts" },
   "workers_dev": true,
   "preview_urls": false,
+  "vars": { "CABINET_STATIC_BOOKING": "1" },
   "cache": { "enabled": true },
   "assets": {
     "directory": ".open-next/assets",

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { BookingStartLink } from "./booking-start-link";
+import { PublicPageLink } from "./public-page-link";
 import {
   formatServicePrice,
   serviceDetailsPath,
@@ -20,19 +21,10 @@ export function ServiceMenu({
 
   return (
     <ul className="service-menu" aria-label="Доступні послуги">
-      {services.map((service, index) => (
-        <li
-          key={service.id}
-          className={index >= previewCount ? "service-menu__extra" : undefined}
-        >
-          <Link
-            prefetch={false}
-            className="service-menu__entry"
-            href={
-              (descriptions && serviceDetailsPath(service)) ||
-              `/booking?serviceId=${service.id}`
-            }
-          >
+      {services.map((service, index) => {
+        const details = descriptions && serviceDetailsPath(service);
+        const entry = (
+          <>
             <span className="service-menu__copy">
               <span className="service-menu__name">{service.name}</span>
               <span className="service-menu__duration">
@@ -47,9 +39,30 @@ export function ServiceMenu({
             <span className="service-menu__price">
               {formatServicePrice(service.priceMinor, service.currency)}
             </span>
-          </Link>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li
+            key={service.id}
+            className={
+              index >= previewCount ? "service-menu__extra" : undefined
+            }
+          >
+            {details ? (
+              <PublicPageLink className="service-menu__entry" href={details}>
+                {entry}
+              </PublicPageLink>
+            ) : (
+              <BookingStartLink
+                className="service-menu__entry"
+                href={`/booking?serviceId=${service.id}`}
+              >
+                {entry}
+              </BookingStartLink>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

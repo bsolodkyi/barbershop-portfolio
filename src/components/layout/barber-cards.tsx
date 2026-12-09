@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BookingStartLink } from "./booking-start-link";
 import {
   barberPhotoUrl,
   barberThumbnailWidths,
@@ -69,14 +69,13 @@ export function BarberCards({
               </div>
             </div>
             {bookable ? (
-              <Link
-                prefetch={false}
+              <BookingStartLink
                 className="site-text-link barber-card__booking"
                 href={`/booking?barberId=${barber.id}`}
                 aria-describedby={`barber-name-${barber.id}`}
               >
                 Записатися до майстра <span aria-hidden="true">→</span>
-              </Link>
+              </BookingStartLink>
             ) : (
               <p className="site-muted barber-card__unavailable">
                 Онлайн-запис недоступний

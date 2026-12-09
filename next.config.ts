@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   ...(workersBuild && {
     env: {
       CABINET_CLOUDFLARE_WORKERS: "1",
+      CABINET_STATIC_CATALOG:
+        process.env.CABINET_STATIC_CATALOG === "1" ? "1" : "0",
       CABINET_CLOUDFLARE_PREVIEW:
         process.env.CABINET_CLOUDFLARE_PREVIEW === "1" ? "1" : "0",
     },

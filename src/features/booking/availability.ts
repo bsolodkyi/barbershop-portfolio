@@ -15,11 +15,11 @@ import {
   type Exception,
   type WorkingPeriod,
   getBookingDay,
-  getBookingDays,
-  hasWorkingTime,
 } from "./slots";
 
+import { bookingDateRange, readWorkingDates } from "./working-dates";
 export { bookingId } from "./id";
+export { bookingDateRange, localBookingDate } from "./working-dates";
 
 export const availabilityInput = z.object({
   locationId: bookingId,
@@ -30,55 +30,26 @@ export const availabilityInput = z.object({
 
 export type AvailabilityInput = z.infer<typeof availabilityInput>;
 
-export function localBookingDate(now: Date, timeZone: string) {
-  return Temporal.Instant.fromEpochMilliseconds(now.getTime())
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDate();
-}
-
-export function bookingDateRange(now: Date, timeZone: string) {
-  const minDate = localBookingDate(now, timeZone);
-  return { minDate, maxDate: minDate.add({ months: 1 }) };
-}
-
-export async function getWorkingDates(
+export function getWorkingDates(
   db: Pick<Prisma.TransactionClient, "barber">,
   barberIds: number[],
   timeZone: string,
-  { minDate, maxDate }: ReturnType<typeof bookingDateRange>,
+  range: ReturnType<typeof bookingDateRange>,
 ) {
-  const days = getBookingDays(minDate, maxDate, timeZone);
-  const schedules = await db.barber.findMany({
-    where: { id: { in: barberIds } },
-    select: {
-      id: true,
-      workingHours: {
-        select: { isoWeekday: true, startMinute: true, endMinute: true },
-      },
-      exceptions: {
-        where: {
-          startsAt: { lt: days[days.length - 1].day.endsAt },
-          endsAt: { gt: days[0].day.startsAt },
+  return readWorkingDates(timeZone, range, (startsAt, endsAt) =>
+    db.barber.findMany({
+      where: { id: { in: barberIds } },
+      select: {
+        id: true,
+        workingHours: {
+          select: { isoWeekday: true, startMinute: true, endMinute: true },
         },
-        select: { startsAt: true, endsAt: true, kind: true },
+        exceptions: {
+          where: { startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
+          select: { startsAt: true, endsAt: true, kind: true },
+        },
       },
-    },
-  });
-  return new Map(
-    schedules.map(({ id, workingHours, exceptions }) => [
-      id,
-      days.flatMap(({ date, day }) =>
-        hasWorkingTime(
-          day,
-          workingHours.filter(
-            ({ isoWeekday }) => isoWeekday === day.isoWeekday,
-          ),
-          exceptions,
-        )
-          ? [date]
-          : [],
-      ),
-    ]),
+    }),
   );
 }
 

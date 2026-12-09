@@ -1,9 +1,8 @@
+import { connection } from "next/server";
 import { ReviewCards } from "../../../components/layout/review-cards";
 import { getPublicIndexingConfig } from "../../../features/public-site/indexing";
 import { configuredPublicMetadata } from "../../../features/public-site/page-seo";
 import { publicReviews } from "../../../features/reviews/public";
-
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
   const [metadata, { indexable }] = await Promise.all([
@@ -17,6 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function ReviewsPage() {
+  if (process.env.CABINET_STATIC_CATALOG !== "1") await connection();
   const reviews = await publicReviews();
   return (
     <main className="site-container site-section">

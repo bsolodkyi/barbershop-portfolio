@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PublicPageLink } from "./public-page-link";
 import { useEffect, useRef } from "react";
 import { business } from "../../features/public-site/business";
 import { BookingStartLink } from "./booking-start-link";
@@ -34,14 +34,14 @@ export function PublicHeader() {
   return (
     <header ref={header} className="site-header">
       <div className="site-container site-header__content">
-        <Link prefetch={false} href="/" className="site-brand">
+        <PublicPageLink href="/" className="site-brand">
           {business.name}
-        </Link>
+        </PublicPageLink>
         <nav aria-label="Головна навігація" className="site-nav">
           {navigation.map(({ href, label }) => (
-            <Link prefetch={false} key={href} href={href}>
+            <PublicPageLink key={href} href={href}>
               {label}
-            </Link>
+            </PublicPageLink>
           ))}
         </nav>
         <BookingStartLink className="site-button site-header__book">

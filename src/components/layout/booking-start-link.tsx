@@ -1,28 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
-export function BookingStartLink({
-  className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) {
+type Props = Omit<ComponentProps<"a">, "href"> & {
+  href?: "/booking" | `/booking?${string}`;
+};
+
+export function BookingStartLink({ href = "/booking", ...props }: Props) {
+  if (process.env.CABINET_CLOUDFLARE_PREVIEW === "1") {
+    return <a href={href} {...props} />;
+  }
+
   return (
     <Link
+      {...props}
       prefetch={false}
-      href="/booking"
-      className={className}
+      href={href}
       onNavigate={(event) => {
-        if (window.location.pathname !== "/booking") return;
+        if (href !== "/booking" || window.location.pathname !== "/booking")
+          return;
         event.preventDefault();
         // Start a fresh form when the booking page is already open.
         window.location.reload();
       }}
-    >
-      {children}
-    </Link>
+    />
   );
 }

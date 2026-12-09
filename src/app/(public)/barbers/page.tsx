@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { BarberCards } from "../../../components/layout/barber-cards";
 import {
   getPublicBarbers,
@@ -8,9 +9,9 @@ import { configuredPublicMetadata } from "../../../features/public-site/page-seo
 export function generateMetadata() {
   return configuredPublicMetadata("/barbers");
 }
-export const dynamic = "force-dynamic";
 
 export default async function BarbersPage() {
+  if (process.env.CABINET_STATIC_CATALOG !== "1") await connection();
   const [barbers, services] = await Promise.all([
     getPublicBarbers(),
     getPublicServices(),

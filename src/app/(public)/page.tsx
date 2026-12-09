@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { connection } from "next/server";
+import { BookingStartLink } from "../../components/layout/booking-start-link";
+import { PublicPageLink } from "../../components/layout/public-page-link";
 import { BarberCards } from "../../components/layout/barber-cards";
 import { HomeGallery } from "../../components/layout/home-gallery";
 import { HorizontalRail } from "../../components/layout/horizontal-rail";
@@ -20,7 +22,6 @@ import { getFeaturedReviews } from "../../features/reviews/public";
 export function generateMetadata() {
   return configuredPublicMetadata("/");
 }
-export const dynamic = "force-dynamic";
 
 const featuredNames = [
   "Стрижка",
@@ -30,6 +31,7 @@ const featuredNames = [
 ];
 
 export default async function Home() {
+  if (process.env.CABINET_STATIC_CATALOG !== "1") await connection();
   const [barbers, services, reviews, photos, contacts, indexing] =
     await Promise.all([
       getPublicBarbers(),
@@ -85,16 +87,15 @@ export default async function Home() {
             <p className="site-hero__lead">Чоловічі та жіночі стрижки</p>
           </div>
           <div className="site-actions site-hero__actions">
-            <Link prefetch={false} className="site-button" href="/booking">
+            <BookingStartLink className="site-button">
               Записатися онлайн
-            </Link>
-            <Link
-              prefetch={false}
+            </BookingStartLink>
+            <PublicPageLink
               className="site-hero__services site-text-link"
               href="#services"
             >
               Послуги та ціни
-            </Link>
+            </PublicPageLink>
           </div>
         </div>
       </section>
@@ -150,9 +151,9 @@ export default async function Home() {
               Відгуки
             </h2>
             {reviews.length > 0 && (
-              <Link prefetch={false} className="site-text-link" href="/reviews">
+              <PublicPageLink className="site-text-link" href="/reviews">
                 Усі відгуки
-              </Link>
+              </PublicPageLink>
             )}
           </div>
           {reviews.length > 0 ? (

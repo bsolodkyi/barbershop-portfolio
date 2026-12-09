@@ -1,5 +1,7 @@
 # Перевірка Cloudflare Workers і Neon
 
+[План роботи Cabinet74 на Workers Free](workers-free-plan.md) описує наступні етапи оптимізації та критерії запуску.
+
 ## Ручний деплой тестової версії
 
 Щоб розгорнути актуальний стан `main`, у приватному репозиторії застосунку відкрий **Actions → CI → Run workflow**, вибери гілку `main` і дію `preview`. Розгортання чекає на Project checks, TypeScript E2E та збірку Workers для того самого коміту. Далі workflow застосовує міграції до тестової бази Neon, оновлює Worker `cabinet74-preview` і перевіряє головну, бронювання та сторінку входу через HTTPS. [Тестовий сайт](https://cabinet74-preview.barbershop-project.workers.dev/)

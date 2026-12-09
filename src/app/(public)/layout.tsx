@@ -1,6 +1,6 @@
 import type { Viewport } from "next";
 import { urbanTheme } from "../urban-theme";
-import Link from "next/link";
+import { PublicPageLink } from "../../components/layout/public-page-link";
 import type { ReactNode } from "react";
 import { PublicHeader } from "../../components/layout/public-header";
 import "./public.css";
@@ -27,9 +27,9 @@ export default async function PublicLayout({
       </div>
       <footer className="site-footer">
         <div className="site-container site-footer__content">
-          <Link prefetch={false} href="/" className="site-brand">
+          <PublicPageLink href="/" className="site-brand">
             {business.name}
-          </Link>
+          </PublicPageLink>
           <a
             href={contacts.instagramUrl}
             aria-label={`Instagram ${contacts.instagramLabel}`}
@@ -37,9 +37,7 @@ export default async function PublicLayout({
             <span className="site-footer__instagram-label">Instagram</span>
             {contacts.instagramLabel}
           </a>
-          <Link prefetch={false} href="/#contacts">
-            Контакти
-          </Link>
+          <PublicPageLink href="/#contacts">Контакти</PublicPageLink>
         </div>
       </footer>
     </div>
